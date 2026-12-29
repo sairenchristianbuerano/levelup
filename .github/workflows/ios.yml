@@ -1,0 +1,46 @@
+name: Build iPhone app
+
+on:
+  push:
+    branches: [main]
+    paths: ["index.html", "ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Bundle the web app
+        run: |
+          mkdir -p ios/www
+          cp index.html icon-180.png ios/www/
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build (unsigned; AltStore signs it on install)
+        working-directory: ios
+        run: |
+          xcodebuild -project LevelUp.xcodeproj -scheme LevelUp -sdk iphoneos -configuration Release \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package the .ipa
+        working-directory: ios
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/LevelUp.app Payload/
+          zip -qry LevelUp.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LevelUp-ipa
+          path: ios/LevelUp.ipa
+      - name: Publish to the "ios-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ios-latest >/dev/null 2>&1 || gh release create ios-latest --title "Level Up for iPhone" --notes "Unsigned .ipa. Install with AltStore (My Apps, then +)."
+          gh release upload ios-latest ios/LevelUp.ipa --clobber

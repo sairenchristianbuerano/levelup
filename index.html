@@ -115,9 +115,12 @@ const RANKS = [[30,'S'],[20,'A'],[15,'B'],[10,'C'],[5,'D'],[1,'E']];
 
 // ---------- state ----------
 const KEY='levelup.v1';
+// Inside the iPhone app, a native file is the source of truth (window.NATIVE_STATE is injected at start).
+const NATIVE=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.native;
+const post=m=>{try{NATIVE&&NATIVE.postMessage(m)}catch(e){}};
 let S = load();
-function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
-function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+function load(){if(NATIVE&&window.NATIVE_STATE!==undefined)return window.NATIVE_STATE;try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+function save(){const j=JSON.stringify(S);localStorage.setItem(KEY,j);post({type:'store',data:j})}
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;  // local date, not UTC
 const today=()=>ymd(new Date());
 const daysBetween=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
@@ -279,7 +282,7 @@ function fmtRange(id){const[a,b]=range(id);return EX[id].t==='time'?`${a}–${b}
 let CUR=null,wake=null,actx=null;
 function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();
   o.frequency.value=880;g.gain.value=.2;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.4)}catch(e){}}
-async function keepAwake(on){try{if(on&&navigator.wakeLock)wake=await navigator.wakeLock.request('screen');else if(wake){wake.release();wake=null}}catch(e){}}
+async function keepAwake(on){post({type:'awake',on:!!on});try{if(on&&navigator.wakeLock)wake=await navigator.wakeLock.request('screen');else if(wake){wake.release();wake=null}}catch(e){}}
 function session(s){CUR=s;S.draft=s;save();beep();keepAwake(true);drawSession()}
 function drawSession(){
   const s=CUR;
@@ -370,11 +373,11 @@ function settings(){
   <p class="dim small">Level Up plans and tracks training. It is not medical advice.</p>`;
   $('#back').onclick=home;
   $('#redo').onclick=()=>{Q={};setup(0)};
-  $('#exp').onclick=()=>{const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');
+  $('#exp').onclick=()=>{if(NATIVE)return post({type:'save',name:`levelup-backup-${today()}.json`,data:JSON.stringify(S,null,1)});const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');
     a.href=URL.createObjectURL(b);a.download=`levelup-backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
   $('#imp').onclick=()=>$('#file').click();
   $('#file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.profile||!d.history)throw 0;S=d;save();alert('Backup restored.');home()}catch(_){alert('That file is not a Level Up backup.')}};
-  $('#wipe').onclick=()=>{if(confirm('Delete all Level Up data on this phone?')){localStorage.removeItem(KEY);S=null;Q={};setup(0)}};
+  $('#wipe').onclick=()=>{if(confirm('Delete all Level Up data on this phone?')){localStorage.removeItem(KEY);post({type:'store',data:'null'});S=null;Q={};setup(0)}};
 }
 
 // ---------- start ----------
