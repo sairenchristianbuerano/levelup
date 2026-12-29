@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Level Up">
+<meta name="theme-color" content="#0b0e17">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Level Up</title>
+<style>
+:root{--bg:#0b0e17;--card:#141a28;--line:#232c40;--text:#e8ecf5;--dim:#8b95ab;--accent:#9fc3ff;--good:#7fe0a8;--warn:#ffcf7a;--bad:#ff8f8f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);min-height:100vh;
+  background:radial-gradient(1200px 500px at 50% -200px,#1c2640 0%,var(--bg) 70%)}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:8px 0 4px}h2{font-size:18px;margin:0 0 8px}h3{font-size:16px;margin:0}
+p{margin:6px 0}.dim{color:var(--dim)}.small{font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+button{font:inherit;color:var(--bg);background:var(--accent);border:0;border-radius:12px;padding:12px 16px;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+button.wide{width:100%}button:disabled{opacity:.4}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.between{justify-content:space-between}
+.opts{display:grid;gap:8px;margin:10px 0}.opt{background:#0f1422;border:1px solid var(--line);color:var(--text);text-align:left;font-weight:500}
+.opt.on{border-color:var(--accent);background:#18223a}
+input[type=number],input[type=text]{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0f1422;color:var(--text)}
+.bar{height:8px;background:#0f1422;border-radius:6px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+.rank{font-size:40px;font-weight:800;line-height:1;color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.stats b{display:block;font-size:22px}
+.set{display:grid;grid-template-columns:28px 1fr 1fr 84px;gap:6px;align-items:center;margin:6px 0}
+.set.done input{border-color:var(--good)}.set button{padding:10px 6px}
+.set.done button{background:var(--good)}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:#0f1422;border:1px solid var(--line);color:var(--dim);margin-right:4px}
+#overlay{position:fixed;inset:0;background:rgba(5,7,12,.92);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:9;text-align:center;padding:24px}
+#overlay .big{font-size:84px;font-weight:800;font-variant-numeric:tabular-nums}
+.note{border-left:3px solid var(--warn);padding-left:10px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="overlay"></div>
+<script>
+'use strict';
+// ponytail: one file, plain JS, localStorage. No build step, no libraries.
+
+// ---------- exercise library ----------
+// type: reps | time (seconds) | weight (kg x reps). avoid: injuries that skip it.
+const EX = {
+  wall_pushup:{n:'Wall push-up',t:'reps',c:'Hands on a wall at shoulder height, body straight, chest to the wall and back.'},
+  incline_pushup:{n:'Incline push-up',t:'reps',c:'Hands on a table or bench edge. Body in one straight line. Chest to the edge.'},
+  knee_pushup:{n:'Knee push-up',t:'reps',c:'Knees on the floor, hips in line with shoulders. Lower until chest is a fist from the floor.',avoid:['wrists']},
+  pushup:{n:'Push-up',t:'reps',c:'Hands under shoulders, body straight, elbows about 45 degrees from the body.',avoid:['wrists','shoulders']},
+  decline_pushup:{n:'Decline push-up',t:'reps',c:'Feet on a chair or bed, hands on the floor. Keep the hips from sagging.',avoid:['wrists','shoulders']},
+  diamond_pushup:{n:'Diamond push-up',t:'reps',c:'Hands close together under the chest. Elbows brush the ribs.',avoid:['wrists','shoulders']},
+  superman:{n:'Superman hold',t:'time',c:'Lie face down, lift arms, chest and legs a little. Squeeze the back and glutes.',avoid:['back']},
+  bird_dog:{n:'Bird dog',t:'reps',c:'On hands and knees, reach one arm and the opposite leg out. Hold 2 s. Count each side as 1.'},
+  snow_angel:{n:'Reverse snow angel',t:'reps',c:'Face down, arms by your sides, sweep them overhead and back without touching the floor.'},
+  backpack_row:{n:'Backpack row',t:'reps',c:'Fill a backpack with books. Hinge forward, flat back, pull it to your belly.'},
+  sit_to_stand:{n:'Sit-to-stand',t:'reps',c:'Stand up from a chair without using your hands, sit back down slowly.'},
+  squat:{n:'Bodyweight squat',t:'reps',c:'Feet shoulder-width, sit back and down, knees follow the toes, chest up.'},
+  split_squat:{n:'Split squat',t:'reps',c:'One foot forward, one back. Lower the back knee toward the floor. Reps per leg.',avoid:['knees']},
+  bulgarian:{n:'Bulgarian split squat',t:'reps',c:'Back foot on a chair. Lower straight down. Reps per leg.',avoid:['knees']},
+  wall_sit:{n:'Wall sit',t:'time',c:'Back flat on a wall, slide down until knees are bent. Stop before it hurts.'},
+  glute_bridge:{n:'Glute bridge',t:'reps',c:'On your back, knees bent, push through the heels and lift the hips. Squeeze at the top.'},
+  sl_bridge:{n:'Single-leg bridge',t:'reps',c:'Glute bridge with one foot off the floor. Reps per leg.'},
+  couch_thrust:{n:'Hip thrust (couch)',t:'reps',c:'Upper back on the couch edge, feet flat, drive the hips up to a straight line.'},
+  dead_bug:{n:'Dead bug',t:'reps',c:'On your back, arms up, knees at 90. Lower opposite arm and leg slowly, low back stays down.'},
+  plank:{n:'Plank',t:'time',c:'Forearms down, body straight from head to heels. Squeeze glutes and belly.'},
+  side_plank:{n:'Side plank',t:'time',c:'On one forearm, hips up in a straight line. Split the time between sides.'},
+  hollow:{n:'Hollow hold',t:'time',c:'On your back, lift shoulders and legs, low back pressed down, arms by ears.',avoid:['back']},
+  march:{n:'Fast march in place',t:'time',c:'Drive the knees up and pump the arms. Steady breathing.'},
+  step_jack:{n:'Step jack',t:'time',c:'Step one foot out while the arms go up, then the other side. No jumping.'},
+  jumping_jack:{n:'Jumping jack',t:'time',c:'Classic jumping jacks, land softly.',avoid:['knees']},
+  squat_thrust:{n:'Squat thrust',t:'time',c:'Squat, hands down, step or jump the feet back to a plank, back in, stand.',avoid:['knees','wrists']},
+  burpee:{n:'Burpee',t:'time',c:'Squat thrust plus a push-up and a jump at the top.',avoid:['knees','wrists','shoulders']},
+  db_floor_press:{n:'Dumbbell floor press',t:'weight',c:'On your back, press the dumbbells up from the floor, elbows touch down lightly.',inc:1},
+  db_row:{n:'One-arm dumbbell row',t:'weight',c:'Hand and knee on a bench, pull the dumbbell to your hip. Reps per arm.',inc:1},
+  goblet_squat:{n:'Goblet squat',t:'weight',c:'Hold one dumbbell at the chest, squat between the knees.',inc:2},
+  db_rdl:{n:'Dumbbell Romanian deadlift',t:'weight',c:'Soft knees, push the hips back, dumbbells slide down the thighs, flat back.',inc:2},
+  db_press:{n:'Dumbbell shoulder press',t:'weight',c:'Seated, press the dumbbells overhead, ribs down.',inc:1,avoid:['shoulders']},
+  chest_press:{n:'Machine chest press',t:'weight',c:'Seat so handles are at mid-chest. Press, then return slowly.',inc:2.5},
+  lat_pulldown:{n:'Lat pulldown',t:'weight',c:'Pull the bar to the upper chest, elbows down and back.',inc:2.5},
+  seated_row:{n:'Seated cable row',t:'weight',c:'Chest up, pull the handle to the belly, squeeze the shoulder blades.',inc:2.5},
+  leg_press:{n:'Leg press',t:'weight',c:'Feet shoulder-width, lower until knees are at 90, do not lock the knees.',inc:5},
+  shoulder_press:{n:'Machine shoulder press',t:'weight',c:'Press up, ribs down, control the way back.',inc:2.5,avoid:['shoulders']},
+  incline_walk:{n:'Incline treadmill walk',t:'time',c:'Brisk walk on an incline. Hold the rails only for balance.'},
+};
+
+// Ladders: easiest first. Index into the ladder = your level for that slot.
+const LADDER = {
+  push:{bw:['wall_pushup','incline_pushup','knee_pushup','pushup','decline_pushup','diamond_pushup'],db:['db_floor_press'],gym:['chest_press']},
+  pull:{bw:['bird_dog','snow_angel','superman','backpack_row'],db:['db_row'],gym:['lat_pulldown']},
+  row:{bw:null,db:null,gym:['seated_row']},
+  press:{bw:null,db:['db_press'],gym:['shoulder_press']},
+  legs:{bw:['sit_to_stand','squat','split_squat','bulgarian'],db:['goblet_squat'],gym:['leg_press']},
+  hinge:{bw:['glute_bridge','sl_bridge','couch_thrust'],db:['db_rdl'],gym:['db_rdl']},
+  core:{bw:['dead_bug','plank','side_plank','hollow'],db:null,gym:null},
+  cardio:{bw:['march','step_jack','jumping_jack','squat_thrust','burpee'],db:null,gym:['incline_walk']},
+};
+const DAYS = {
+  full:{n:'Full body',slots:['push','legs','pull','core','hinge','cardio']},
+  upper:{n:'Upper body',slots:['push','pull','core','press','row','cardio']},
+  lower:{n:'Lower body',slots:['legs','hinge','core','cardio']},
+  cond:{n:'Conditioning',slots:['cardio','core','hinge']},
+};
+const GOALS = {fat:{n:'Lose fat',r:[10,15],w:[10,15],rest:45},muscle:{n:'Build muscle',r:[8,12],w:[8,12],rest:75},
+  strong:{n:'Get stronger',r:[6,10],w:[5,8],rest:120},general:{n:'General fitness',r:[8,12],w:[8,12],rest:60}};
+const TIME_RANGE = [20,45];
+const RANKS = [[30,'S'],[20,'A'],[15,'B'],[10,'C'],[5,'D'],[1,'E']];
+
+// ---------- state ----------
+const KEY='levelup.v1';
+let S = load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;  // local date, not UTC
+const today=()=>ymd(new Date());
+const daysBetween=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
+
+// Equipment the slot actually uses: weights only where a weighted exercise exists, else bodyweight.
+function ladder(slot){const L=LADDER[slot],e=S.profile.place;return L[e]||L.bw}
+function okFor(id){const a=EX[id].avoid||[];return !a.some(x=>S.profile.injuries.includes(x))}
+function exFor(slot){
+  const L=ladder(slot);if(!L)return null;
+  let i=Math.min(S.level[slot]||0,L.length-1);
+  while(i>0&&!okFor(L[i]))i--;            // step down past anything your injuries rule out
+  if(!okFor(L[i])){                        // nothing on the ladder fits: safe swaps
+    const swap={legs:'wall_sit',pull:'bird_dog',push:'wall_pushup',core:'dead_bug',cardio:'march'}[slot];
+    return swap&&okFor(swap)?swap:null;
+  }
+  return L[i];
+}
+function range(id){const g=GOALS[S.profile.goal];return EX[id].t==='time'?TIME_RANGE:EX[id].t==='weight'?g.w:g.r}
+function setsFor(){return {15:2,30:3,45:3,60:4}[S.profile.minutes]}
+function slotsFor(){return {15:3,30:4,45:5,60:6}[S.profile.minutes]}
+function rotation(){
+  const d=S.profile.days;
+  if(d<=3)return['full'];
+  if(d===4)return['upper','lower'];
+  return d===5?['upper','lower','cond','upper','lower']:['upper','lower','cond'];
+}
+function nextDay(){const r=rotation();return r[S.rot%r.length]}
+function buildSession(dayKey){
+  const day=DAYS[dayKey];let slots=day.slots.filter(s=>exFor(s));
+  if(S.profile.goal!=='fat'&&S.profile.minutes<45)slots=slots.filter(s=>s!=='cardio'||dayKey==='cond');
+  slots=slots.slice(0,slotsFor());
+  return {day:dayKey,date:today(),items:slots.map(slot=>{
+    const id=exFor(slot),last=lastFor(id);
+    return {slot,id,sets:Array.from({length:setsFor()},(_,i)=>({
+      reps:last?.sets[i]?.reps??range(id)[0], kg:S.weight[id]??'', done:false}))};
+  })};
+}
+function lastFor(id){for(let i=S.history.length-1;i>=0;i--){const it=S.history[i].items.find(x=>x.id===id);if(it)return it}return null}
+
+// ---------- xp and ranks ----------
+function needFor(lvl){return 100+50*(lvl-1)}
+function levelInfo(){let xp=S.xp,l=1;while(xp>=needFor(l)){xp-=needFor(l);l++}return{l,xp,need:needFor(l)}}
+function rankOf(l){return RANKS.find(([m])=>l>=m)[1]}
+function weekKey(d){const t=new Date(d+'T00:00');t.setDate(t.getDate()-((t.getDay()+6)%7));return ymd(t)}
+function weekStats(){
+  const byWeek={};S.history.forEach(h=>{const k=weekKey(h.date);byWeek[k]=(byWeek[k]||0)+1});
+  const thisW=byWeek[weekKey(today())]||0;
+  let streak=0,d=new Date(weekKey(today())+'T00:00');
+  if(thisW<S.profile.days)d.setDate(d.getDate()-7);  // current week still in progress
+  while((byWeek[ymd(d)]||0)>=S.profile.days){streak++;d.setDate(d.getDate()-7)}
+  return{thisW,streak};
+}
+function stats(){
+  const lv=s=>{const L=ladder(s);if(!L)return 0;const id=exFor(s);return L.length>1?(S.level[s]||0)*10:Math.round((S.weight[id]||0)/2)};
+  const w=weekStats().streak;
+  return{str:10+lv('push')+lv('pull'),legs:10+lv('legs')+lv('hinge'),end:10+lv('core')+lv('cardio')+w*2};
+}
+
+// ---------- progression ----------
+// Hit the top of the range on every set: move up. Below the bottom twice in a row: step back.
+function progress(item){
+  const id=item.id,[lo,hi]=range(id),done=item.sets.filter(s=>s.done),L=ladder(item.slot);
+  if(!done.length)return null;
+  const reps=done.map(s=>+s.reps||0);
+  if(EX[id].t==='weight'){const kg=Math.max(...done.map(s=>+s.kg||0));if(kg)S.weight[id]=kg}
+  const idx=L?L.indexOf(id):-1;
+  if(done.length===item.sets.length&&reps.every(r=>r>=hi)){
+    S.fails[id]=0;
+    if(EX[id].t==='weight'){S.weight[id]=+(S.weight[id]+(EX[id].inc||2.5)).toFixed(1);return `${EX[id].n}: next time ${S.weight[id]} kg`}
+    if(idx<0)return null;  // a safe swap, not on the ladder
+    if(idx<L.length-1&&okFor(L[idx+1])){
+      S.level[item.slot]=idx+1;return `Level up: ${EX[id].n} becomes ${EX[L[S.level[item.slot]]].n}`}
+    return `${EX[id].n}: top of the ladder, add reps`;
+  }
+  if(reps.some(r=>r<lo)){
+    S.fails[id]=(S.fails[id]||0)+1;
+    if(S.fails[id]>=2){S.fails[id]=0;
+      if(EX[id].t==='weight'){S.weight[id]=Math.max(0,Math.round(S.weight[id]*0.9*2)/2);return `${EX[id].n}: lighter next time (${S.weight[id]} kg)`}
+      if(S.level[item.slot]>0){S.level[item.slot]--;return `${EX[id].n} was too hard twice, back to ${EX[exFor(item.slot)].n} for now`}}
+    return null;
+  }
+  S.fails[id]=0;return null;
+}
+
+// ---------- screens ----------
+const $=s=>document.querySelector(s);
+const app=$('#app');
+function h(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+let Q={};  // setup answers
+const STEPS=[
+  {k:'goal',q:'What is your main goal?',o:Object.entries(GOALS).map(([k,v])=>[k,v.n])},
+  {k:'place',q:'Where will you train?',o:[['bw','Home, no equipment'],['db','Home, with dumbbells'],['gym','A gym']]},
+  {k:'days',q:'How many days a week can you train?',o:[[2,'2 days'],[3,'3 days'],[4,'4 days'],[5,'5 days'],[6,'6 days']]},
+  {k:'minutes',q:'How long per session?',o:[[15,'15 minutes'],[30,'30 minutes'],[45,'45 minutes'],[60,'60 minutes']]},
+  {k:'push',q:'How many push-ups can you do in a row today?',o:[[0,'None yet'],[1,'1 to 5'],[2,'6 to 15'],[3,'16 to 30'],[4,'More than 30']]},
+  {k:'legs',q:'How many bodyweight squats in a row?',o:[[0,'Fewer than 10'],[1,'10 to 25'],[2,'26 to 50'],[3,'More than 50']]},
+  {k:'core',q:'How long can you hold a plank?',o:[[0,'Under 20 seconds'],[1,'20 to 60 seconds'],[2,'1 to 2 minutes'],[3,'Over 2 minutes']]},
+  {k:'injuries',q:'Anything that hurts or is injured? Pick all that apply.',multi:true,o:[['knees','Knees'],['back','Lower back'],['shoulders','Shoulders'],['wrists','Wrists']]},
+  {k:'health',q:'Has a doctor told you to limit exercise, or do you get chest pain, dizziness or fainting when active?',o:[['no','No'],['yes','Yes']]},
+];
+function setup(step=0){
+  const st=STEPS[step];
+  if(!st)return finishSetup();
+  const cur=Q[st.k];
+  app.innerHTML=`<h1>Set up</h1><p class="dim small">Question ${step+1} of ${STEPS.length}</p>
+  <div class="card"><h2>${h(st.q)}</h2><div class="opts">${st.o.map(([v,l])=>{
+    const on=st.multi?(cur||[]).includes(v):cur===v;return `<button class="opt${on?' on':''}" data-v="${v}">${h(l)}</button>`}).join('')}
+  ${st.multi?`<button class="opt${cur&&!cur.length?' on':''}" data-none="1">None</button>`:''}</div>
+  <div class="row">${step?'<button class="ghost" id="back">Back</button>':''}${st.multi?'<button id="next">Next</button>':''}</div></div>`;
+  app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+    if(st.multi){
+      if(b.dataset.none){Q[st.k]=[]}else{const v=b.dataset.v;const a=new Set(Q[st.k]||[]);a.has(v)?a.delete(v):a.add(v);Q[st.k]=[...a]}
+      return setup(step);
+    }
+    const v=st.o.find(o=>String(o[0])===b.dataset.v)[0];Q[st.k]=v;setup(step+1);
+  });
+  if($('#back'))$('#back').onclick=()=>setup(step-1);
+  if($('#next'))$('#next').onclick=()=>{Q[st.k]=Q[st.k]||[];setup(step+1)};
+}
+function finishSetup(){
+  const start=S?.start||today();
+  const end=new Date(start);end.setFullYear(end.getFullYear()+1);
+  const keep=S&&S.history?S:{xp:0,history:[],tests:[],weight:{},fails:{},rot:0};
+  S={...keep,start,target:end.toISOString().slice(0,10),
+    profile:{goal:Q.goal,place:Q.place,days:Q.days,minutes:Q.minutes,injuries:Q.injuries||[],health:Q.health},
+    level:{push:Math.min(Q.push+1,5),legs:Q.legs,core:Q.core,pull:Math.min(Q.push,3),hinge:Math.min(Q.legs,2),cardio:Math.min(Q.core,4)},
+    lastTest:S?.lastTest||today()};
+  if(Q.push===0)S.level.push=1;          // can't do one yet: incline push-ups
+  S.tests.push({date:today(),push:Q.push,legs:Q.legs,core:Q.core,kind:'setup answers'});
+  save();home();
+}
+
+function home(){
+  const L=levelInfo(),w=weekStats(),st=stats(),dayN=daysBetween(S.start,today())+1;
+  const testDue=daysBetween(S.lastTest,today())>=28;
+  const dk=nextDay(),preview=buildSession(dk);
+  app.innerHTML=`
+  <div class="row between"><div><h1>Level ${L.l}</h1><p class="dim small">${L.xp} / ${L.need} XP to level ${L.l+1}</p></div>
+  <div style="flex:0;text-align:center"><div class="rank">${rankOf(L.l)}</div><div class="dim small">rank</div></div></div>
+  <div class="bar"><i style="width:${100*L.xp/L.need}%"></i></div>
+  ${S.profile.health==='yes'?`<div class="card note small">You said a doctor limited your exercise or you get chest pain or dizziness. Check with a doctor before hard sessions, and stop if you feel any of that.</div>`:''}
+  <div class="card"><div class="row between"><h3>Fit by ${new Date(S.target).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}</h3><span class="dim small">day ${dayN} of 365</span></div>
+  <div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,100*dayN/365)}%;background:var(--good)"></i></div>
+  <p class="small dim">This week ${w.thisW} of ${S.profile.days} sessions. Weeks in a row on target: ${w.streak}.</p></div>
+  <div class="card stats"><div><b>${st.str}</b><span class="dim small">Strength</span></div><div><b>${st.legs}</b><span class="dim small">Legs</span></div><div><b>${st.end}</b><span class="dim small">Endurance</span></div></div>
+  ${testDue?`<div class="card"><h2>Test day</h2><p class="dim">Four weeks since your last test. Max reps and a plank hold, worth 200 XP, plus 50 for each record you beat.</p><button class="wide" id="test">Start test</button></div>`:''}
+  <div class="card"><p class="dim small">Today's quest</p><h2>${DAYS[dk].n}</h2>
+  ${preview.items.map(it=>`<p>${h(EX[it.id].n)} <span class="dim small">${it.sets.length} × ${fmtRange(it.id)}</span></p>`).join('')}
+  <button class="wide" id="go" style="margin-top:8px">Start quest</button></div>
+  <div class="row"><button class="ghost" id="hist">History</button><button class="ghost" id="settings">Settings</button></div>`;
+  $('#go').onclick=()=>session(buildSession(dk));
+  if($('#test'))$('#test').onclick=testDay;
+  $('#hist').onclick=history;$('#settings').onclick=settings;
+}
+function fmtRange(id){const[a,b]=range(id);return EX[id].t==='time'?`${a}–${b} s`:`${a}–${b} reps`}
+
+// ---------- session ----------
+let CUR=null,wake=null,actx=null;
+function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();
+  o.frequency.value=880;g.gain.value=.2;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.4)}catch(e){}}
+async function keepAwake(on){try{if(on&&navigator.wakeLock)wake=await navigator.wakeLock.request('screen');else if(wake){wake.release();wake=null}}catch(e){}}
+function session(s){CUR=s;S.draft=s;save();beep();keepAwake(true);drawSession()}
+function drawSession(){
+  const s=CUR;
+  app.innerHTML=`<div class="row between"><h1>${DAYS[s.day]?.n||'Test day'}</h1><button class="ghost" style="flex:0" id="quit">Leave</button></div>
+  ${s.items.map((it,i)=>{const e=EX[it.id];return `<div class="card"><div class="row between"><h3>${h(e.n)}</h3>
+    <a class="small" style="flex:0;white-space:nowrap" target="_blank" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.n+' proper form')}">Video</a></div>
+    <p class="dim small">${h(e.c)}</p><p class="small"><span class="tag">Goal ${s.test?'max':fmtRange(it.id)}</span>${e.t==='weight'&&!S.weight[it.id]?'<span class="tag">First time: pick a weight you can lift about 12 times with good form</span>':''}</p>
+    ${it.sets.map((st,j)=>`<div class="set${st.done?' done':''}"><span class="dim">${j+1}</span>
+      ${e.t==='weight'?`<input type="number" inputmode="decimal" placeholder="kg" value="${st.kg}" data-i="${i}" data-j="${j}" data-f="kg">`:''}
+      <input type="number" inputmode="numeric"${e.t==='weight'?'':' style="grid-column:span 2"'} value="${st.reps}" data-i="${i}" data-j="${j}" data-f="reps" aria-label="${e.t==='time'?'seconds':'reps'}">
+      ${e.t==='time'&&!st.done?`<button data-hold="${i},${j}">Hold</button>`:`<button data-done="${i},${j}">${st.done?'Done':'Log'}</button>`}</div>`).join('')}
+    <p class="dim small">${e.t==='time'?'seconds':e.t==='weight'?'kg and reps':'reps'}</p></div>`}).join('')}
+  <button class="wide" id="finish">Finish quest</button><p></p>`;
+  app.querySelectorAll('input').forEach(inp=>inp.onchange=()=>{const st=CUR.items[inp.dataset.i].sets[inp.dataset.j];st[inp.dataset.f]=inp.value;S.draft=CUR;save()});
+  app.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{const[i,j]=b.dataset.done.split(',').map(Number);toggleSet(i,j)});
+  app.querySelectorAll('[data-hold]').forEach(b=>b.onclick=()=>{const[i,j]=b.dataset.hold.split(',').map(Number);hold(i,j)});
+  $('#quit').onclick=()=>{if(confirm('Leave this quest? Logged sets are kept as a draft.')){keepAwake(false);home()}};
+  $('#finish').onclick=finish;
+}
+function toggleSet(i,j){
+  const st=CUR.items[i].sets[j];st.done=!st.done;
+  if(st.done&&!s_last(i,j)&&!CUR.test)rest();
+  S.draft=CUR;save();drawSession();
+}
+const s_last=(i,j)=>i===CUR.items.length-1&&j===CUR.items[i].sets.length-1;
+function rest(){
+  let left=GOALS[S.profile.goal].rest;const ov=$('#overlay');ov.style.display='flex';
+  const draw=()=>ov.innerHTML=`<p class="dim">Rest</p><div class="big">${left}</div><div class="row" style="width:100%;max-width:320px">
+    <button class="ghost" id="p15">+15 s</button><button id="skip">Skip</button></div>`;
+  draw();const t=setInterval(()=>{left--;if(left<=0){clearInterval(t);beep();ov.style.display='none'}else draw();bind()},1000);
+  const bind=()=>{$('#skip')&&($('#skip').onclick=()=>{clearInterval(t);ov.style.display='none'});$('#p15')&&($('#p15').onclick=()=>{left+=15;draw();bind()})};bind();
+}
+function hold(i,j){
+  let sec=0;const ov=$('#overlay');ov.style.display='flex';
+  ov.innerHTML=`<p class="dim">${h(EX[CUR.items[i].id].n)}</p><div class="big" id="hs">0</div><button id="stop" style="min-width:200px">Stop</button>`;
+  const t=setInterval(()=>{sec++;$('#hs').textContent=sec;if(!CUR.test&&sec===range(CUR.items[i].id)[1])beep()},1000);
+  $('#stop').onclick=()=>{clearInterval(t);ov.style.display='none';const st=CUR.items[i].sets[j];st.reps=sec;toggleSet(i,j)};
+}
+function finish(){
+  const s=CUR,sets=s.items.flatMap(it=>it.sets).filter(x=>x.done);
+  if(!sets.length)return alert('Log at least one set first.');
+  const before=levelInfo().l;let xp=0;const notes=[];
+  if(s.test){
+    const prev=S.tests.filter(t=>t.kind==='test').pop();xp=200;const res={date:today(),kind:'test'};
+    s.items.forEach(it=>{const best=Math.max(...it.sets.filter(x=>x.done).map(x=>+x.reps||0),0);res[it.slot]={id:it.id,best};
+      if(prev&&prev[it.slot]&&prev[it.slot].id===it.id&&best>prev[it.slot].best){xp+=50;notes.push(`New record: ${EX[it.id].n} ${best} (was ${prev[it.slot].best})`)}});
+    S.tests.push(res);S.lastTest=today();
+  }else{
+    s.items.forEach(it=>it.sets.forEach(st=>{if(st.done){xp+=10;if(+st.reps>=range(it.id)[1])xp+=5}}));
+    xp+=50;
+    s.items.forEach(it=>{const n=progress(it);if(n)notes.push(n)});
+    S.rot++;
+  }
+  S.xp+=xp;S.history.push({...s,xp});delete S.draft;save();keepAwake(false);
+  const after=levelInfo().l;
+  app.innerHTML=`<h1>Quest complete</h1><div class="card"><div class="rank">+${xp} XP</div>
+  ${after>before?`<h2 style="margin-top:12px">Level ${after}${rankOf(after)!==rankOf(before)?` · Rank ${rankOf(after)}`:''}</h2>`:''}
+  ${notes.map(n=>`<p>${h(n)}</p>`).join('')||'<p class="dim">Same exercises next time. Beat your reps.</p>'}</div>
+  <button class="wide" id="ok">Done</button>`;
+  $('#ok').onclick=home;
+}
+function testDay(){
+  const items=[['push','push'],['legs','legs'],['core','core']].map(([slot])=>{
+    const id=slot==='core'?(okFor('plank')?'plank':'dead_bug'):exFor(slot);
+    return id&&{slot,id,sets:[{reps:0,kg:S.weight[id]??'',done:false}]};
+  }).filter(Boolean);
+  session({day:'test',test:true,date:today(),items});
+}
+
+// ---------- history and settings ----------
+function history(){
+  const rows=S.history.slice().reverse();
+  app.innerHTML=`<div class="row between"><h1>History</h1><button class="ghost" style="flex:0" id="back">Back</button></div>
+  ${rows.length?'':'<p class="dim">No quests yet.</p>'}
+  ${rows.map(r=>`<div class="card"><div class="row between"><h3>${r.test?'Test day':DAYS[r.day].n}</h3><span class="dim small">${r.date} · +${r.xp} XP</span></div>
+  ${r.items.map(it=>{const d=it.sets.filter(s=>s.done);return d.length?`<p class="small">${h(EX[it.id].n)}: <span class="dim">${d.map(s=>(s.kg?s.kg+' kg × ':'')+s.reps).join(', ')}</span></p>`:''}).join('')}</div>`).join('')}`;
+  $('#back').onclick=home;
+}
+function settings(){
+  const p=S.profile;
+  app.innerHTML=`<div class="row between"><h1>Settings</h1><button class="ghost" style="flex:0" id="back">Back</button></div>
+  <div class="card small"><p>Goal: ${GOALS[p.goal].n} · ${({bw:'Home, no equipment',db:'Home, dumbbells',gym:'Gym'})[p.place]} · ${p.days} days · ${p.minutes} min</p>
+  <p class="dim">Injuries: ${p.injuries.length?p.injuries.join(', '):'none'}</p><button class="ghost wide" id="redo">Answer the questions again</button>
+  <p class="dim">Keeps your XP and history. Your levels are set again from your new answers.</p></div>
+  <div class="card small"><h3>Backup</h3><p class="dim">Your data lives only on this phone. Save a backup to Files every week or two.</p>
+  <div class="row"><button id="exp">Save backup</button><button class="ghost" id="imp">Restore</button></div><input type="file" id="file" accept=".json,application/json" hidden></div>
+  <div class="card small"><h3>Start over</h3><p class="dim">Deletes everything on this phone.</p><button class="ghost wide" id="wipe" style="color:var(--bad)">Delete all data</button></div>
+  <p class="dim small">Level Up plans and tracks training. It is not medical advice.</p>`;
+  $('#back').onclick=home;
+  $('#redo').onclick=()=>{Q={};setup(0)};
+  $('#exp').onclick=()=>{const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');
+    a.href=URL.createObjectURL(b);a.download=`levelup-backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+  $('#imp').onclick=()=>$('#file').click();
+  $('#file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.profile||!d.history)throw 0;S=d;save();alert('Backup restored.');home()}catch(_){alert('That file is not a Level Up backup.')}};
+  $('#wipe').onclick=()=>{if(confirm('Delete all Level Up data on this phone?')){localStorage.removeItem(KEY);S=null;Q={};setup(0)}};
+}
+
+// ---------- start ----------
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+if(!S)setup(0);
+else if(S.draft&&confirm('Continue the quest you started?'))session(S.draft);
+else{if(S.draft){delete S.draft;save()}home()}
+</script>
+</body>
+</html>
