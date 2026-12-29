@@ -1,3 +1,4 @@
 ios/www/
 ios/*.xcodeproj/
 ios/build/
+bk-*.png
