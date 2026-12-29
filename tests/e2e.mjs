@@ -59,6 +59,7 @@ await click('Done'); await sleep(200);
 // Test day after 28 days.
 await ev(`(()=>{const s=JSON.parse(localStorage.getItem('levelup.v1')); s.lastTest='2026-11-01'; localStorage.setItem('levelup.v1',JSON.stringify(s)); location.reload()})()`); await sleep(1200);
 ok(/Test day/.test(await ev(`document.body.innerText`)), 'test day shows after 28 days');
+ok(/Back up your progress/.test(await ev(`document.body.innerText`)), 'home reminds to back up when there is no backup');
 await click('Start test'); await sleep(200);
 await ev(`(async()=>{window.SPEED=400;const w=ms=>new Promise(r=>setTimeout(r,ms));for(let k=0;k<400;k++){if(/complete/.test(document.body.innerText))return;
   const p=document.getElementById('plus'),d=document.getElementById('done'),st=document.getElementById('stop');

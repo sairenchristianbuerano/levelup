@@ -269,6 +269,7 @@ function home(){
   <div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,100*dayN/365)}%;background:var(--good)"></i></div>
   <p class="small dim">This week ${w.thisW} of ${S.profile.days} sessions. Weeks in a row on target: ${w.streak}.</p></div>
   <div class="card stats"><div><b>${st.str}</b><span class="dim small">Strength</span></div><div><b>${st.legs}</b><span class="dim small">Legs</span></div><div><b>${st.end}</b><span class="dim small">Endurance</span></div></div>
+  ${backupDue()?`<div class="card note"><h3>Back up your progress</h3><p class="dim small">${S.lastBackup?'Last backup '+S.lastBackup+'.':'No backup yet.'} Your progress lives on this phone. Save a copy to iCloud Drive: tap below, then Save to Files.</p><button class="wide" id="bk">Back up now</button></div>`:''}
   ${testDue?`<div class="card"><h2>Test day</h2><p class="dim">Four weeks since your last test. Max reps and a plank hold, worth 200 XP, plus 50 for each record you beat.</p><button class="wide" id="test">Start test</button></div>`:''}
   <div class="card"><p class="dim small">Today's quest</p><h2>${DAYS[dk].n}</h2>
   ${preview.items.map(it=>`<p>${h(EX[it.id].n)} <span class="dim small">${it.sets.length} × ${EX[it.id].t==='time'?tgt(it.id)+' s':tgt(it.id)+' reps'}</span></p>`).join('')}
@@ -277,6 +278,7 @@ function home(){
   <div class="row"><button class="ghost" id="hist">Progress</button><button class="ghost" id="settings">Settings</button></div>`;
   $('#go').onclick=()=>session(buildSession(dk));
   if($('#test'))$('#test').onclick=testDay;
+  if($('#bk'))$('#bk').onclick=()=>backup().then(home);
   $('#hist').onclick=progressView;$('#settings').onclick=settings;
 }
 function estMin(s){const r=GOALS[S.profile.goal].rest;return Math.max(5,Math.round((READY+s.items.reduce((a,it)=>a+it.sets.length*((EX[it.id].t==='time'?tgt(it.id):tgt(it.id)*3)+r),0))/60))}
@@ -454,6 +456,19 @@ function progressView(){
   $('#back').onclick=home;
 }
 
+// ---------- backup ----------
+// Share sheet first (iPhone: Save to Files, then iCloud Drive keeps it safe if the phone is lost); download as a fallback.
+async function backup(){
+  S.lastBackup=today();save();
+  const name=`levelup-backup-${today()}.json`,data=JSON.stringify(S,null,1);
+  if(NATIVE)return post({type:'save',name,data});
+  const file=new File([data],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Level Up backup'});return}}
+  catch(e){if(e.name==='AbortError'){delete S.lastBackup;save();return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+const backupDue=()=>S.history.length>0&&(!S.lastBackup||daysBetween(S.lastBackup,today())>=7);
+
 // ---------- settings ----------
 function settings(){
   const p=S.profile;
@@ -468,7 +483,7 @@ function settings(){
   <p class="dim">Voice</p><select id="vsel" style="width:100%;padding:10px;border-radius:10px;background:#0f1422;color:var(--text);border:1px solid var(--line);font:inherit">${enVoices().map(v=>`<option value="${h(v.voiceURI)}"${voicePick()&&voicePick().voiceURI===v.voiceURI?' selected':''}>${h(v.name)}${FEMALE.test(v.name)?' (female)':''}</option>`).join('')||'<option>Phone default</option>'}</select>
   <button class="wide" id="vtest" style="margin-top:8px">Test voice</button>
   <p class="dim">More voices: iPhone Settings, Accessibility, Spoken Content, Voices, English (and Japanese for the anime cheers). Download any, then reopen this page.</p></div>
-  <div class="card small"><h3>Backup</h3><p class="dim">Your data lives only on this phone. Save a backup to Files every week or two.</p>
+  <div class="card small"><h3>Backup</h3><p class="dim">Progress saves after every set, on this phone. Deleting the app icon or losing the phone loses it, so save a backup to iCloud Drive (Save backup, then Save to Files). ${S.lastBackup?'Last backup: '+S.lastBackup+'.':'No backup yet.'}</p>
   <div class="row"><button id="exp">Save backup</button><button class="ghost" id="imp">Restore</button></div><input type="file" id="file" accept=".json,application/json" hidden></div>
   <div class="card small"><h3>Start over</h3><p class="dim">Deletes everything on this phone.</p><button class="ghost wide" id="wipe" style="color:var(--bad)">Delete all data</button></div>
   <p class="dim small">Level Up plans and tracks training. It is not medical advice.</p>`;
@@ -478,8 +493,7 @@ function settings(){
   app.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{S.style=b.dataset.style;save();settings();cue('ready','Push-ups')});
   $('#vsel').onchange=e=>{S.voiceName=e.target.value;save()};
   $('#vtest').onclick=()=>cue('half');
-  $('#exp').onclick=()=>{if(NATIVE)return post({type:'save',name:`levelup-backup-${today()}.json`,data:JSON.stringify(S,null,1)});const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');
-    a.href=URL.createObjectURL(b);a.download=`levelup-backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+  $('#exp').onclick=()=>backup().then(settings);
   $('#imp').onclick=()=>$('#file').click();
   $('#file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.profile||!d.history)throw 0;S=d;save();alert('Backup restored.');home()}catch(_){alert('That file is not a Level Up backup.')}};
   $('#wipe').onclick=()=>{if(confirm('Delete all Level Up data on this phone?')){localStorage.removeItem(KEY);post({type:'store',data:'null'});S=null;Q={};setup(0)}};
