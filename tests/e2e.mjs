@@ -62,6 +62,11 @@ const d1 = await ev(`document.body.innerText`);
 ok(/Workout complete/.test(d1) && /XP/.test(d1) && /about \d+ kcal/.test(d1), 'complete screen with XP, time and calories');
 ok(/First quest/.test(d1), 'first workout unlocks an achievement');
 ok((await ev(`JSON.parse(localStorage.getItem('levelup.v1')).history[0].kcal`)) > 0, 'calories saved in the workout history');
+ok(/Bonus round/.test(d1) && /One more set of/.test(d1) && /hit every target/.test(d1), 'coach offers a bonus set after hitting every target');
+const xp0 = await ev(`JSON.parse(localStorage.getItem('levelup.v1')).xp`);
+await click('Yes, add it'); await sleep(200); ok((await run()) === 'complete', 'bonus round runs');
+const sb = await ev(`JSON.parse(localStorage.getItem('levelup.v1'))`);
+ok(/Bonus round complete/.test(await ev(`document.body.innerText`)) && sb.history.length === 1 && sb.xp > xp0, 'bonus joins today\'s workout (same history entry, more XP)');
 const t1 = await ev(`JSON.stringify(JSON.parse(localStorage.getItem('levelup.v1')).tgts)`);
 ok(/"incline_pushup":9/.test(t1), 'hitting the target raises it by 1 rep: ' + t1);
 // Push the incline target to the top of the range: next success must move up a rung.

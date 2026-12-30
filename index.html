@@ -47,6 +47,33 @@ a{color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{background:#0f1422;border:1px solid var(--line);color:var(--text);font-weight:500;padding:7px 11px;border-radius:18px;font-size:14px}
 .chip.on{border-color:var(--accent);background:#18223a;color:var(--accent)}
 .figbox{cursor:pointer}.seg{display:flex;gap:6px}.seg button{flex:1;padding:8px 6px;font-size:14px}
+/* ---------- HUD theme: cool sci-fi interface, trapezoid bars, cut corners, slanted controls ---------- */
+:root{--bg:#060a12;--card:#0d1420;--line:#1c2a3d;--text:#eef6ff;--dim:#7f93ad;--accent:#8fe3ff;--good:#7cf0c4;--hud:#0a1019}
+body{background:radial-gradient(900px 420px at 50% -160px,#13263b 0%,var(--bg) 70%),var(--bg);
+  background-image:radial-gradient(900px 420px at 50% -160px,#13263b 0%,transparent 70%),linear-gradient(rgba(143,227,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(143,227,255,.035) 1px,transparent 1px);
+  background-size:auto,28px 28px,28px 28px}
+h1,h3{letter-spacing:.03em}
+.card{border-radius:0;border:0;background:linear-gradient(160deg,#101a29,#0b111b);
+  clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);position:relative}
+.card::before{content:'';position:absolute;left:16px;top:0;width:56px;height:2px;background:var(--accent);opacity:.8}
+.card::after{content:'';position:absolute;right:0;bottom:16px;width:2px;height:28px;background:var(--accent);opacity:.35}
+/* trapezoid progress pill, segmented like a gauge */
+.bar{height:12px;border-radius:0;background:repeating-linear-gradient(90deg,#132035 0 9px,transparent 9px 12px);
+  clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.bar>i{background:repeating-linear-gradient(90deg,var(--accent) 0 9px,transparent 9px 12px);box-shadow:0 0 12px var(--accent)}
+.weeks i{border-radius:0;clip-path:polygon(0 5px,100% 0,100% 100%,0 100%)}
+button{border-radius:0;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);letter-spacing:.03em;padding:12px 20px}
+button.ghost{border:0;background:var(--hud);color:var(--accent)}
+.opt{border:0;background:var(--hud);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}.opt.on{background:#14283d;box-shadow:inset 3px 0 var(--accent)}
+.chip{border:0;border-radius:0;background:var(--hud);clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);padding:7px 14px}
+.chip.on{background:#14283d;color:var(--accent)}
+input[type=number],input[type=text],select,input[type=time]{border-radius:0!important}
+.rank{width:58px;height:64px;display:flex;align-items:center;justify-content:center;margin:0 auto;font-size:32px;background:linear-gradient(180deg,#14283d,#0b1522);
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);text-shadow:0 0 12px var(--accent)}
+.big,.stats b{font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(143,227,255,.35)}
+.thumb{border-radius:0;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+.cal span{border-radius:0}
+.xpgain{font-size:40px;font-weight:800;line-height:1;color:var(--accent);text-shadow:0 0 14px var(--accent)}
 </style>
 <script src="figures.js"></script>
 </head>
@@ -559,21 +586,55 @@ function finish(){
     mainItems(s).forEach(it=>{const best=Math.max(...it.sets.filter(x=>x.done).map(x=>+x.reps||0),0);res[it.slot]={id:it.id,best};
       if(prev&&prev[it.slot]&&prev[it.slot].id===it.id&&best>prev[it.slot].best){xp+=50;notes.push(`New record: ${EX[it.id].n} ${best} (was ${prev[it.slot].best})`)}});
     S.tests.push(res);S.lastTest=today();
+  }else if(s.bonus){
+    mainItems(s).forEach(it=>it.sets.forEach(st=>{if(st.done){xp+=10;if(+st.reps>=+st.plan)xp+=5}}));
   }else{
     mainItems(s).forEach(it=>it.sets.forEach(st=>{if(st.done){xp+=10;if(+st.reps>=+st.plan)xp+=5}}));
     xp+=50;
     mainItems(s).forEach(it=>{const n=progress(it);if(n)notes.push(n)});
     if(s.mode!=='only')S.rot++;      // a focus-only day doesn't use up a plan day
   }
-  S.xp+=xp;const rec={...s,xp,minutes:Math.round(s.secs/60),kcal:Math.round(s.kcal||0)};delete rec.steps;S.history.push(rec);const earned=newBadges();delete S.draft;save();keepAwake(false);
+  S.xp+=xp;const rec={...s,xp,minutes:Math.round(s.secs/60),kcal:Math.round(s.kcal||0)};delete rec.steps;
+  const prev=S.history[S.history.length-1];
+  if(s.bonus&&prev&&prev.date===s.date){prev.items.push(...rec.items);prev.xp+=xp;prev.kcal=(prev.kcal||0)+rec.kcal;prev.minutes=(prev.minutes||0)+rec.minutes}  // a bonus round joins today's workout
+  else S.history.push(rec);
+  const earned=newBadges(),bonus=!s.test&&!s.bonus?suggestBonus(s):null;delete S.draft;save();keepAwake(false);
   const after=levelInfo().l;after>before?cue('lvl',after):cue('done');
-  app.innerHTML=`<h1>Workout complete</h1><div class="card"><div class="rank">+${xp} XP</div><p class="dim">${mmss(s.secs)} · ${sets.length} sets · about ${Math.round(s.kcal||0)} kcal</p>
+  app.innerHTML=`<h1>${s.bonus?'Bonus round complete':'Workout complete'}</h1><div class="card"><div class="xpgain">+${xp} XP</div><p class="dim">${mmss(s.secs)} · ${sets.length} sets · about ${Math.round(s.kcal||0)} kcal</p>
   ${after>before?`<h2 style="margin-top:12px">Level ${after}${rankOf(after)!==rankOf(before)?` · Rank ${rankOf(after)}`:''}</h2>`:''}
   ${notes.map(n=>`<p>${h(n)}</p>`).join('')||'<p class="dim">Same exercises next time. Keep going.</p>'}</div>
   ${earned.map(b=>`<div class="card"><h2>★ ${h(b.n)}</h2><p class="dim small">Achievement unlocked: ${h(b.d)}.</p></div>`).join('')}
+  ${bonus?`<div class="card"><p class="dim small">Bonus round</p><h2>${h(bonus.ask)}</h2><p class="dim small">${h(bonus.why)} Counts toward today's workout.</p>
+    <div class="row"><button id="bonusYes">Yes, add it</button><button class="ghost" id="bonusNo">Not today</button></div></div>`:''}
   ${weekBeat()}
-  <button class="wide" id="ok">Done</button>`;
+  <button class="wide${bonus?' ghost':''}" id="ok">Done</button>`;
   $('#ok').onclick=home;
+  if(bonus){$('#bonusYes').onclick=()=>session({day:'bonus',title:'Bonus round',bonus:true,date:today(),items:bonus.items});$('#bonusNo').onclick=home}
+}
+// ---------- bonus round ----------
+// After a workout, the coach looks at what you just did and your history and may offer one extra:
+// 1) every target hit: one more set; 2) one of your focus areas not trained for 7+ days: 2 sets of it;
+// 3) a little short of last week's calories: a cardio finisher that closes the gap.
+const bonusItem=(id,n,slot,secs)=>({slot:slot||'bonus',id,sets:Array.from({length:n},()=>({reps:secs||tgt(id),plan:secs||tgt(id),kg:S.weight[id]??'',done:false}))});
+function suggestBonus(s){
+  const p=S.profile,done=mainItems(s).filter(it=>it.sets.some(x=>x.done));
+  const areas=[...new Set([...(MAIN[p.main]?.a||[]),...(p.extras||[])])],inArea=slot=>areas.some(a=>AREAS[a].s.includes(slot));
+  if(done.length&&done.every(it=>it.sets.every(x=>x.done&&+x.reps>=+x.plan))){
+    const it=done.slice().reverse().find(i=>inArea(i.slot))||done[done.length-1];
+    return {why:'You hit every target today.',ask:`One more set of ${EX[it.id].n}?`,items:[bonusItem(it.id,1,it.slot)]};
+  }
+  for(const a of areas){
+    const sl=AREAS[a].s;if(s.items.some(i=>sl.includes(i.slot)))continue;
+    const last=S.history.filter(r=>r.items.some(i=>sl.includes(i.slot))).map(r=>r.date).sort().pop(),days=last?daysBetween(last,today()):null;
+    const slot=sl.find(x=>exFor(x));
+    if(slot&&(days===null||days>=7))return {why:`You haven't trained ${AREAS[a].n} ${days===null?'yet':`in ${days} days`}.`,ask:`Add 2 sets of ${EX[exFor(slot)].n}?`,items:[bonusItem(exFor(slot),2,slot)]};
+  }
+  const w=weekKey(today()),d=new Date(w+'T00:00');d.setDate(d.getDate()-7);const lw=ymd(d);
+  const gap=kcalSum(x=>weekKey(x)===lw)-kcalSum(x=>weekKey(x)===w);
+  const id=exFor('cardio');
+  if(id&&gap>0&&gap<=200){const mins=Math.min(5,Math.max(1,Math.ceil(gap/kcalPerMin(metOf(id)))));
+    return {why:`${gap} kcal to beat last week.`,ask:`Add a ${mins}-minute ${EX[id].n} finisher?`,items:[bonusItem(id,mins,'cardio',60)]}}
+  return null;
 }
 function testDay(){
   const items=['push','legs','core'].map(slot=>{
