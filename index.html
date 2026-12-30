@@ -41,7 +41,14 @@ input[type=number],input[type=text]{font:inherit;width:100%;padding:10px;border-
 .cal b{color:var(--dim);font-weight:500}.cal span{padding:6px 0;border-radius:8px}.cal .hit{background:var(--good);color:var(--bg);font-weight:700}.cal .now{outline:1px solid var(--accent)}
 .weeks{display:flex;align-items:flex-end;gap:6px;height:84px;margin-top:8px}.weeks i{flex:1;background:var(--line);border-radius:4px}.weeks i.ok{background:var(--good)}
 a{color:var(--accent)}
+.fig{width:100%;max-width:250px;height:auto;display:block;margin:4px auto}
+.thumb{width:52px;height:44px;flex:0 0 52px;background:#0f1422;border-radius:8px}
+.qi{display:flex;gap:10px;align-items:center;margin:6px 0}.qi>div{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{background:#0f1422;border:1px solid var(--line);color:var(--text);font-weight:500;padding:7px 11px;border-radius:18px;font-size:14px}
+.chip.on{border-color:var(--accent);background:#18223a;color:var(--accent)}
+.figbox{cursor:pointer}.seg{display:flex;gap:6px}.seg button{flex:1;padding:8px 6px;font-size:14px}
 </style>
+<script src="figures.js"></script>
 </head>
 <body>
 <main id="app"></main>
@@ -90,7 +97,43 @@ const EX = {
   leg_press:{n:'Leg press',t:'weight',c:'Feet shoulder-width, lower until knees are at 90, do not lock the knees.',inc:5},
   shoulder_press:{n:'Machine shoulder press',t:'weight',c:'Press up, ribs down, control the way back.',inc:2.5,avoid:['shoulders']},
   incline_walk:{n:'Incline treadmill walk',t:'time',c:'Brisk walk on an incline. Hold the rails only for balance.'},
+  // focus areas
+  crunch:{n:'Crunch',t:'reps',c:'On your back, knees bent, hands by your head. Curl the shoulders up, lower slowly.'},
+  bicycle:{n:'Bicycle crunch',t:'reps',c:'Shoulders up, bring one knee in while the other leg reaches out, switch smoothly. Reps per side.'},
+  russian_twist:{n:'Russian twist',t:'reps',c:'Sit, lean back a little, feet up or down. Turn the hands to one side, then the other. Reps per side.',avoid:['back']},
+  leg_raise:{n:'Lying leg raise',t:'reps',c:'On your back, legs straight, lift them to vertical, lower slowly without arching.',avoid:['back']},
+  v_up:{n:'V-up',t:'reps',c:'Lie flat, arms overhead. Lift arms and legs together to meet over the hips.',avoid:['back']},
+  wide_knee_pushup:{n:'Wide knee push-up',t:'reps',c:'Knees down, hands wide, lower the chest between the hands.',avoid:['wrists']},
+  wide_pushup:{n:'Wide push-up',t:'reps',c:'Hands wider than the shoulders, body straight, chest to the floor.',avoid:['wrists','shoulders']},
+  db_fly:{n:'Dumbbell floor fly',t:'weight',c:'On your back, arms open wide with soft elbows, bring the dumbbells together over the chest.',inc:1,avoid:['shoulders']},
+  bench_dip:{n:'Chair dip',t:'reps',c:'Hands on a sturdy chair edge behind you, lower until the elbows are at 90, push up.',avoid:['shoulders','wrists']},
+  db_overhead_ext:{n:'Overhead triceps extension',t:'weight',c:'Hold one dumbbell overhead with both hands, lower it behind the head, press up.',inc:1,avoid:['shoulders']},
+  cable_pushdown:{n:'Cable triceps pushdown',t:'weight',c:'Elbows pinned at your sides, push the handle down until the arms are straight.',inc:2.5},
+  backpack_curl:{n:'Backpack curl',t:'reps',c:'Hold a loaded backpack by the straps, elbows at your sides, curl it up to the chest.'},
+  db_curl:{n:'Dumbbell curl',t:'weight',c:'Elbows at your sides, curl the dumbbells up, lower slowly.',inc:1},
+  pike_pushup:{n:'Pike push-up',t:'reps',c:'Hips high in an upside-down V, bend the elbows to bring the head toward the floor.',avoid:['shoulders','wrists']},
+  db_lateral:{n:'Dumbbell lateral raise',t:'weight',c:'Lift the dumbbells out to the sides to shoulder height, slight bend in the elbows.',inc:1,avoid:['shoulders']},
+  calf_raise:{n:'Calf raise',t:'reps',c:'Stand tall, rise onto the toes, pause, lower slowly. Hold a wall for balance.'},
+  sl_calf_raise:{n:'Single-leg calf raise',t:'reps',c:'Calf raise on one foot. Reps per leg.'},
+  donkey_kick:{n:'Donkey kick',t:'reps',c:'On hands and knees, keep the knee bent and push one foot up toward the ceiling. Reps per leg.',avoid:['wrists']},
+  mountain_climber:{n:'Mountain climbers',t:'time',c:'High plank, drive the knees toward the chest one after the other.',avoid:['wrists']},
+  high_knees:{n:'High knees',t:'time',c:'Run in place, knees up to hip height, land softly.',avoid:['knees']},
+  // warm-up and cool-down (30 s each, no XP)
+  arm_circles:{n:'Arm circles',t:'time',c:'Big slow circles with both arms, forward then back.'},
+  hip_circles:{n:'Hip circles',t:'time',c:'Hands on hips, draw slow circles with the hips. Switch direction halfway.'},
+  quad_stretch:{n:'Standing quad stretch',t:'time',c:'Hold one ankle behind you, knees together. Switch legs halfway.'},
+  hamstring_stretch:{n:'Seated hamstring stretch',t:'time',c:'Sit with legs straight, reach toward the toes with a long back.'},
+  chest_stretch:{n:'Chest opener',t:'time',c:'Clasp the hands behind you, lift the chest, squeeze the shoulder blades.'},
+  child_pose:{n:"Child's pose",t:'time',c:'Kneel, sit back on the heels, reach the arms forward and breathe.',avoid:['knees']},
+  cobra:{n:'Cobra stretch',t:'time',c:'Lie face down, hands under the shoulders, gently lift the chest. Hips stay down.',avoid:['back']},
 };
+const WARM=['arm_circles','march','hip_circles','step_jack'],COOL=['quad_stretch','hamstring_stretch','chest_stretch','child_pose','cobra'];
+// Calories: MET values (energy cost) roughly from the Compendium of Physical Activities. kcal/min = MET x 3.5 x kg / 200.
+// ponytail: estimates by exercise type, not a heart-rate measurement.
+const MET={jumping_jack:8,burpee:8,squat_thrust:8,mountain_climber:8,high_knees:8,step_jack:4.5,march:4,incline_walk:6,
+  arm_circles:3,hip_circles:3,quad_stretch:2.3,hamstring_stretch:2.3,chest_stretch:2.3,child_pose:2.3,cobra:2.3};
+const metOf=id=>MET[id]??(EX[id].t==='weight'?5:3.8);
+const REST_MET=1.3;
 
 // Ladders: easiest first. Index into the ladder = your level for that slot.
 const LADDER = {
@@ -102,7 +145,23 @@ const LADDER = {
   hinge:{bw:['glute_bridge','sl_bridge','couch_thrust'],db:['db_rdl'],gym:['db_rdl']},
   core:{bw:['dead_bug','plank','side_plank','hollow'],db:null,gym:null},
   cardio:{bw:['march','step_jack','jumping_jack','squat_thrust','burpee'],db:null,gym:['incline_walk']},
+  abs:{bw:['crunch','bicycle','russian_twist','leg_raise','v_up'],db:null,gym:null},
+  chest:{bw:['wide_knee_pushup','wide_pushup'],db:['db_fly'],gym:['db_fly']},
+  triceps:{bw:['bench_dip'],db:['db_overhead_ext'],gym:['cable_pushdown']},
+  biceps:{bw:['backpack_curl'],db:['db_curl'],gym:['db_curl']},
+  shoulders:{bw:['pike_pushup'],db:['db_lateral'],gym:['db_lateral']},
+  calves:{bw:['calf_raise','sl_calf_raise'],db:null,gym:null},
+  glutes:{bw:['donkey_kick'],db:null,gym:null},
+  hiit:{bw:['mountain_climber','high_knees'],db:null,gym:null},
 };
+// Body areas you can focus on: each adds its slots (exercises) to a workout.
+const AREAS={abs:{n:'Abs',s:['abs','core']},chest:{n:'Chest',s:['push','chest']},triceps:{n:'Triceps',s:['triceps']},biceps:{n:'Biceps',s:['biceps']},
+  shoulders:{n:'Shoulders',s:['shoulders','press']},back:{n:'Back',s:['pull','row']},legs:{n:'Legs',s:['legs','calves']},glutes:{n:'Glutes',s:['hinge','glutes']},cardio:{n:'Cardio',s:['cardio','hiit']}};
+// Main focus (setup): which areas go into every workout. Belly fat can't be burned from one spot,
+// so it means fat loss overall: core work plus extra cardio in every session.
+const MAIN={belly:{n:'Lose belly fat',d:'core and cardio every session, plus full body',a:['abs','cardio']},whole:{n:'Whole body, balanced',a:[]},
+  abs:{n:'Abs and core strength',a:['abs']},chest:{n:'Chest',a:['chest']},arms:{n:'Arms (triceps and biceps)',a:['triceps','biceps']},
+  shoulders:{n:'Shoulders',a:['shoulders']},back:{n:'Back',a:['back']},legs:{n:'Legs and glutes',a:['legs','glutes']}};
 const DAYS = {
   full:{n:'Full body',slots:['push','legs','pull','core','hinge','cardio']},
   upper:{n:'Upper body',slots:['push','pull','core','press','row','cardio']},
@@ -150,16 +209,50 @@ function rotation(){
   return d===5?['upper','lower','cond','upper','lower']:['upper','lower','cond'];
 }
 function nextDay(){const r=rotation();return r[S.rot%r.length]}
-function buildSession(dayKey){
-  const day=DAYS[dayKey];let slots=day.slots.filter(s=>exFor(s));
-  if(S.profile.goal!=='fat'&&S.profile.minutes<45)slots=slots.filter(s=>s!=='cardio'||dayKey==='cond');
-  slots=slots.slice(0,slotsFor());
-  return {day:dayKey,date:today(),items:slots.map(slot=>{
-    const id=exFor(slot);
-    return {slot,id,sets:Array.from({length:setsFor()},(_,i)=>({
-      reps:tgt(id), plan:tgt(id), kg:S.weight[id]??'', done:false}))};
-  })};
+// Today's focus: your main focus every day, plus one of your extra areas in turn. Changing it on Home lasts for today.
+function todayFocus(){
+  if(S.today&&S.today.date===today())return S.today;
+  const p=S.profile,ex=(p.extras||[]).filter(a=>!(MAIN[p.main]?.a||[]).includes(a));
+  const areas=[...(MAIN[p.main]?.a||[])];if(ex.length)areas.push(ex[S.rot%ex.length]);
+  return {date:today(),areas,mode:'mix'};
 }
+// First slot of every area, then their second slots, so a short list still touches each area.
+function focusSlots(areas){const L=areas.map(a=>AREAS[a].s),out=[];for(let i=0;i<2;i++)L.forEach(s=>{if(s[i]&&!out.includes(s[i])&&exFor(s[i]))out.push(s[i])});return out}
+const focusName=f=>f.areas.map(a=>AREAS[a].n).join(' + ');
+const extraItem=(id,kind)=>({slot:kind,kind,id,sets:[{reps:30,plan:30,done:false}]});
+function warmCool(items){
+  if(S.warm===false)return items;
+  return [...WARM.filter(okFor).map(id=>extraItem(id,'warm')),...items,...COOL.filter(okFor).slice(0,4).map(id=>extraItem(id,'cool'))];
+}
+// mode: mix = focus mixed into the plan, extra = plan plus focus on top, only = just the focus areas.
+function buildSession(dayKey,f=todayFocus()){
+  const day=DAYS[dayKey],n=slotsFor(),belly=S.profile.main==='belly';
+  let base=day.slots.filter(s=>exFor(s));
+  if(S.profile.goal!=='fat'&&!belly&&S.profile.minutes<45)base=base.filter(s=>s!=='cardio'||dayKey==='cond');
+  const fs=focusSlots(f.areas);let slots;
+  if(!fs.length)slots=base.slice(0,n);
+  else if(f.mode==='only')slots=fs.slice(0,Math.max(n,3));
+  else if(f.mode==='extra')slots=[...base.slice(0,n),...fs.filter(s=>!base.slice(0,n).includes(s)).slice(0,2)];
+  else{const k=Math.min(fs.length,Math.ceil(n/2)),keep=base.filter(s=>!fs.slice(0,k).includes(s)).slice(0,n-k);slots=[...keep,...fs.slice(0,k)]}
+  const seen=new Set(),sets=setsFor()+(f.mode==='only'&&slots.length<3?1:0);
+  const items=slots.map(slot=>({slot,id:exFor(slot)})).filter(x=>!seen.has(x.id)&&seen.add(x.id)).map(({slot,id})=>({slot,id,
+    sets:Array.from({length:sets},()=>({reps:tgt(id),plan:tgt(id),kg:S.weight[id]??'',done:false}))}));
+  const title=fs.length?(f.mode==='only'?focusName(f):`${day.n} + ${focusName(f)}`):day.n;
+  return {day:dayKey,title,mode:fs.length?f.mode:'plan',date:today(),items:warmCool(items)};
+}
+const mainItems=s=>s.items.filter(it=>!it.kind);
+// Figure speed: tap a figure (or pick in Settings) to cycle 0.5x, 0.75x, 1x, 1.5x.
+const SPEEDS=[0.5,0.75,1,1.5],figSpeed=()=>S&&S.figSpeed||1;
+function nextSpeed(){S.figSpeed=SPEEDS[(SPEEDS.indexOf(figSpeed())+1)%SPEEDS.length];FIG.setSpeed(S.figSpeed);save();
+  document.querySelectorAll('.spd').forEach(e=>e.textContent=`Speed ${S.figSpeed}× · tap to change`)}
+const figBox=id=>FIG.has(id)?`<div class="figbox">${FIG.html(id)}<p class="dim small spd" style="text-align:center;margin:0">Speed ${figSpeed()}× · tap to change</p></div>`:'';
+// Body weight for calories and BMI: the latest logged weight, else 70 kg until you add yours.
+const bodyKg=()=>(S&&S.bw&&S.bw.length?S.bw[S.bw.length-1].kg:null);
+const bodyKgOr=d=>bodyKg()||d;
+function logWeight(kg){S.bw=(S.bw||[]).filter(x=>x.date!==today());S.bw.push({date:today(),kg:+kg})}
+const bmi=()=>bodyKg()&&S.height?bodyKg()/((S.height/100)**2):null;
+const bmiLabel=b=>b<18.5?'underweight':b<25?'healthy range':b<30?'overweight':'obese range';
+const kcalPerMin=met=>met*3.5*(bodyKg()||70)/200;
 
 // ---------- xp and ranks ----------
 function needFor(lvl){return 100+50*(lvl-1)}
@@ -215,6 +308,8 @@ function h(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>'
 let Q={};  // setup answers
 const STEPS=[
   {k:'goal',q:'What is your main goal?',o:Object.entries(GOALS).map(([k,v])=>[k,v.n])},
+  {k:'main',q:'What do you want to focus on first?',o:Object.entries(MAIN).map(([k,v])=>[k,v.n+(v.d?' ('+v.d+')':'')])},
+  {k:'extras',q:'Other areas you want to work on? They are mixed in, one per workout. Change them any time in Settings.',multi:true,o:Object.entries(AREAS).map(([k,v])=>[k,v.n])},
   {k:'place',q:'Where will you train?',o:[['bw','Home, no equipment'],['db','Home, with dumbbells'],['gym','A gym']]},
   {k:'days',q:'How many days a week can you train?',o:[[2,'2 days'],[3,'3 days'],[4,'4 days'],[5,'5 days'],[6,'6 days']]},
   {k:'minutes',q:'How long per session?',o:[[15,'15 minutes'],[30,'30 minutes'],[45,'45 minutes'],[60,'60 minutes']]},
@@ -223,11 +318,23 @@ const STEPS=[
   {k:'core',q:'How long can you hold a plank?',o:[[0,'Under 20 seconds'],[1,'20 to 60 seconds'],[2,'1 to 2 minutes'],[3,'Over 2 minutes']]},
   {k:'injuries',q:'Anything that hurts or is injured? Pick all that apply.',multi:true,o:[['knees','Knees'],['back','Lower back'],['shoulders','Shoulders'],['wrists','Wrists']]},
   {k:'health',q:'Has a doctor told you to limit exercise, or do you get chest pain, dizziness or fainting when active?',o:[['no','No'],['yes','Yes']]},
+  {k:'body',q:'Your weight and height, for calorie counts and BMI. Optional.',num:[['kg','Weight (kg)'],['cm','Height (cm)']]},
 ];
 function setup(step=0){
   const st=STEPS[step];
   if(!st)return finishSetup();
   const cur=Q[st.k];
+  if(st.num){
+    const v=cur||{kg:bodyKgOr(''),cm:S?.height||''};
+    app.innerHTML=`<h1>Set up</h1><p class="dim small">Question ${step+1} of ${STEPS.length}</p>
+    <div class="card"><h2>${h(st.q)}</h2>${st.num.map(([k,l])=>`<p class="dim small">${l}</p><input type="number" inputmode="decimal" id="n_${k}" value="${v[k]}">`).join('')}
+    <div class="row" style="margin-top:12px"><button class="ghost" id="back">Back</button><button id="next">Next</button></div></div>`;
+    $('#back').onclick=()=>setup(step-1);
+    $('#next').onclick=()=>{const kg=+$('#n_kg').value,cm=+$('#n_cm').value;
+      if((kg&&(kg<30||kg>300))||(cm&&(cm<100||cm>250)))return alert('Check the numbers: weight in kg, height in cm.');
+      Q.body={kg:kg||'',cm:cm||''};setup(step+1)};
+    return;
+  }
   app.innerHTML=`<h1>Set up</h1><p class="dim small">Question ${step+1} of ${STEPS.length}</p>
   <div class="card"><h2>${h(st.q)}</h2><div class="opts">${st.o.map(([v,l])=>{
     const on=st.multi?(cur||[]).includes(v):cur===v;return `<button class="opt${on?' on':''}" data-v="${v}">${h(l)}</button>`}).join('')}
@@ -248,18 +355,19 @@ function finishSetup(){
   const end=new Date(start);end.setFullYear(end.getFullYear()+1);
   const keep=S&&S.history?S:{xp:0,history:[],tests:[],weight:{},fails:{},tgts:{},rot:0,voice:true};
   S={...keep,start,target:end.toISOString().slice(0,10),
-    profile:{goal:Q.goal,place:Q.place,days:Q.days,minutes:Q.minutes,injuries:Q.injuries||[],health:Q.health},
+    profile:{goal:Q.goal,main:Q.main||'whole',extras:Q.extras||[],place:Q.place,days:Q.days,minutes:Q.minutes,injuries:Q.injuries||[],health:Q.health},
     level:{push:Math.min(Q.push+1,5),legs:Q.legs,core:Q.core,pull:Math.min(Q.push,3),hinge:Math.min(Q.legs,2),cardio:Math.min(Q.core,4)},
     lastTest:S?.lastTest||today()};
   if(Q.push===0)S.level.push=1;          // can't do one yet: incline push-ups
   S.tests.push({date:today(),push:Q.push,legs:Q.legs,core:Q.core,kind:'setup answers'});
-  save();home();
+  if(Q.body){if(Q.body.cm)S.height=Q.body.cm;if(Q.body.kg&&Q.body.kg!==bodyKg())logWeight(Q.body.kg)}
+  delete S.today;save();home();
 }
 
 function home(){
   const L=levelInfo(),w=weekStats(),st=stats(),dayN=daysBetween(S.start,today())+1;
   const testDue=daysBetween(S.lastTest,today())>=28;
-  const dk=nextDay(),preview=buildSession(dk);
+  const dk=nextDay(),f=todayFocus(),preview=buildSession(dk,f);
   app.innerHTML=`
   <div class="row between"><div><h1>Level ${L.l}</h1><p class="dim small">${L.xp} / ${L.need} XP to level ${L.l+1}</p></div>
   <div style="flex:0;text-align:center"><div class="rank">${rankOf(L.l)}</div><div class="dim small">rank</div></div></div>
@@ -268,20 +376,54 @@ function home(){
   <div class="card"><div class="row between"><h3>Fit by ${new Date(S.target).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}</h3><span class="dim small">day ${dayN} of 365</span></div>
   <div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,100*dayN/365)}%;background:var(--good)"></i></div>
   <p class="small dim">This week ${w.thisW} of ${S.profile.days} sessions. Weeks in a row on target: ${w.streak}.</p></div>
+  ${moreCard()}
+  ${weekBeat()}
   <div class="card stats"><div><b>${st.str}</b><span class="dim small">Strength</span></div><div><b>${st.legs}</b><span class="dim small">Legs</span></div><div><b>${st.end}</b><span class="dim small">Endurance</span></div></div>
   ${backupDue()?`<div class="card note"><h3>Back up your progress</h3><p class="dim small">${S.lastBackup?'Last backup '+S.lastBackup+'.':'No backup yet.'} Your progress lives on this phone. Save a copy to iCloud Drive: tap below, then Save to Files.</p><button class="wide" id="bk">Back up now</button></div>`:''}
   ${testDue?`<div class="card"><h2>Test day</h2><p class="dim">Four weeks since your last test. Max reps and a plank hold, worth 200 XP, plus 50 for each record you beat.</p><button class="wide" id="test">Start test</button></div>`:''}
-  <div class="card"><p class="dim small">Today's quest</p><h2>${DAYS[dk].n}</h2>
-  ${preview.items.map(it=>`<p>${h(EX[it.id].n)} <span class="dim small">${it.sets.length} × ${EX[it.id].t==='time'?tgt(it.id)+' s':tgt(it.id)+' reps'}</span></p>`).join('')}
-  <p class="dim small">About ${estMin(preview)} minutes. Tap start and follow along.</p>
+  ${!bodyKg()?`<div class="card note small"><h3>Add your weight</h3><p class="dim">Calorie counts use 70 kg until you add yours (Progress, Body).</p></div>`:''}
+  <div class="card"><div class="row between"><h3>Today's focus</h3><span class="dim small">${f.areas.length?'':'balanced plan'}</span></div>
+  <div class="chips">${Object.entries(AREAS).map(([k,v])=>`<button class="chip${f.areas.includes(k)?' on':''}" data-area="${k}">${v.n}</button>`).join('')}</div>
+  ${f.areas.length?`<div class="seg">${[['mix','Mixed in'],['extra','On top'],['only','Only these']].map(([k,l])=>`<button class="${f.mode===k?'':'ghost'}" data-mode="${k}">${l}</button>`).join('')}</div>
+  <p class="dim small">${{mix:'Your plan with these areas mixed in.',extra:'Your full plan, plus extra exercises for these areas.',only:'A workout just for these areas.'}[f.mode]}</p>`:''}</div>
+  <div class="card"><p class="dim small">Today's quest</p><h2>${h(preview.title)}</h2>
+  ${preview.items.some(it=>it.kind==='warm')?`<p class="dim small">Warm-up · 2 min</p>`:''}
+  ${mainItems(preview).map(it=>`<div class="qi">${FIG.html(it.id,'thumb')}<div>${h(EX[it.id].n)} <span class="dim small">${it.sets.length} × ${EX[it.id].t==='time'?tgt(it.id)+' s':tgt(it.id)+' reps'}</span></div></div>`).join('')}
+  ${preview.items.some(it=>it.kind==='cool')?`<p class="dim small">Cool-down stretches · 2 min</p>`:''}
+  <p class="dim small">About ${estMin(preview)} minutes, about ${Math.round(estKcal(preview))} kcal. Tap start and follow along.</p>
   <button class="wide" id="go" style="margin-top:8px">Start workout</button></div>
   <div class="row"><button class="ghost" id="hist">Progress</button><button class="ghost" id="settings">Settings</button></div>`;
-  $('#go').onclick=()=>session(buildSession(dk));
+  $('#go').onclick=()=>session(buildSession(dk,f));
+  const setF=g=>{S.today={...f,...g,date:today()};save();home()};
+  app.querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{const a=b.dataset.area,s=new Set(f.areas);s.has(a)?s.delete(a):s.add(a);setF({areas:[...s]})});
+  app.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setF({mode:b.dataset.mode}));
+  FIG.start();
   if($('#test'))$('#test').onclick=testDay;
+  app.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const m=b.dataset.more,p=S.profile;
+    if(m==='day')p.days=Math.min(6,p.days+1);if(m==='min')p.minutes=Math.min(60,p.minutes+15);S.moreAsked=today();save();home()});
   if($('#bk'))$('#bk').onclick=()=>backup().then(home);
   $('#hist').onclick=progressView;$('#settings').onclick=settings;
 }
-function estMin(s){const r=GOALS[S.profile.goal].rest;return Math.max(5,Math.round((READY+s.items.reduce((a,it)=>a+it.sets.length*((EX[it.id].t==='time'?tgt(it.id):tgt(it.id)*3)+r),0))/60))}
+// Estimates walk the same steps the guided workout runs: timed moves by their seconds, reps at about 3 s each.
+const workSec=(s,st)=>{const it=s.items[st.i],r=+it.sets[st.j].reps;return EX[it.id].t==='time'?r:r*3};
+// This week's calories against last week's: something to beat.
+function weekBeat(){
+  const w=weekKey(today()),d=new Date(w+'T00:00');d.setDate(d.getDate()-7);const lw=ymd(d);
+  const a=kcalSum(x=>weekKey(x)===w),b=kcalSum(x=>weekKey(x)===lw);if(!a&&!b)return '';
+  const goal=Math.max(b,1);
+  return `<div class="card"><div class="row between"><h3>This week: ${a} kcal</h3><span class="dim small">last week ${b}</span></div>
+  <div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,100*a/goal)}%;background:${a>=b?'var(--good)':'var(--accent)'}"></i></div>
+  <p class="dim small">${a>b?`You beat last week by ${a-b} kcal.`:b?`${b-a+1} kcal more to beat last week.`:'First week logged. Set the bar.'}</p></div>`;
+}
+// After 3 weeks in a row on target, offer more: a day a week or longer sessions. Asks again 2 weeks after any answer.
+function moreCard(){
+  const p=S.profile;if(weekStats().streak<3||(p.days>=6&&p.minutes>=60))return '';
+  if(S.moreAsked&&daysBetween(S.moreAsked,today())<14)return '';
+  return `<div class="card"><h3>Ready for more?</h3><p class="dim small">${weekStats().streak} weeks in a row on target. Your body has adapted; a little more keeps the progress coming.</p>
+  <div class="seg">${p.days<6?`<button data-more="day">+1 day a week</button>`:''}${p.minutes<60?`<button data-more="min">+15 min</button>`:''}<button class="ghost" data-more="no">Not yet</button></div></div>`;
+}
+function estMin(s){return Math.max(5,Math.round(steps(s).reduce((a,st)=>a+(st.k==='work'?workSec(s,st):st.sec),0)/60))}
+function estKcal(s){return steps(s).reduce((a,st)=>a+(st.k==='work'?workSec(s,st)*kcalPerMin(metOf(s.items[st.i].id)):st.sec*kcalPerMin(REST_MET))/60,0)}
 function fmtRange(id){const[a,b]=range(id);return EX[id].t==='time'?`${a}–${b} s`:`${a}–${b} reps`}
 
 // ---------- guided session ----------
@@ -327,11 +469,14 @@ function steps(s){
   s.items.forEach((it,i)=>it.sets.forEach((_,j)=>{
     out.push({k:'work',i,j});
     const last=i===s.items.length-1&&j===it.sets.length-1;
-    if(!last)out.push({k:'rest',sec:s.test?30:GOALS[S.profile.goal].rest,i:j===it.sets.length-1?i+1:i,j:j===it.sets.length-1?0:j+1});
+    const ni=j===it.sets.length-1?i+1:i,nk=(s.items[ni]||{}).kind;
+    // short breaks around warm-up and cool-down moves, your goal's rest between real sets
+    const sec=it.kind==='cool'||(it.kind==='warm'&&nk==='warm')?5:it.kind==='warm'?10:nk==='cool'?15:s.test?30:GOALS[S.profile.goal].rest;
+    if(!last)out.push({k:'rest',sec,i:ni,j:j===it.sets.length-1?0:j+1});
   }));
   return out;
 }
-function session(s){s.steps=s.steps||steps(s);s.pos=s.pos||0;s.secs=s.secs||0;CUR=s;S.draft=s;save();try{audio()}catch(e){}keepAwake(true);enter()}
+function session(s){FIG.setSpeed(figSpeed());s.steps=s.steps||steps(s);s.pos=s.pos||0;s.secs=s.secs||0;s.kcal=s.kcal||0;FIG.start();CUR=s;S.draft=s;save();try{audio()}catch(e){}keepAwake(true);enter()}
 const step=()=>CUR.steps[CUR.pos];
 const target=(it)=>EX[it.id].t==='time'?`${it.sets[0].reps} s`:`${it.sets[0].reps} reps`;
 function enter(){
@@ -344,13 +489,14 @@ function enter(){
   draw();
   let last=Date.now();
   TICK=setInterval(()=>{const now=Date.now(),dt=(now-last)/1000*window.SPEED;last=now;if(CUR.paused)return;
-    CUR.secs+=dt;CUR.up+=dt;
+    CUR.secs+=dt;CUR.up+=dt;CUR.kcal+=dt/60*kcalPerMin(st.k==='work'?metOf(it.id):REST_MET);
     if(CUR.left!=null){const before=Math.ceil(CUR.left);CUR.left-=dt;const n=Math.ceil(CUR.left);
       if(n!==before&&n<=3&&n>0){S.voice===false?tick():say(String(n))}
       if(st.k==='work'&&!CUR.half&&CUR.up>=(CUR.up+CUR.left)/2&&CUR.left>6){CUR.half=true;cue('half')}
       if(CUR.left<=0){chime();return next(st.k==='work'?{reps:it.sets[st.j].reps}:null)}}
     const c=$('#clock');if(c)c.textContent=CUR.left!=null?Math.max(0,Math.ceil(CUR.left)):Math.floor(CUR.up);
     const t=$('#total');if(t)t.textContent=mmss(CUR.secs);
+    const kc=$('#kcal');if(kc)kc.textContent=Math.round(CUR.kcal);
   },200);
 }
 const mmss=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
@@ -361,25 +507,26 @@ function next(rec){
 }
 function draw(){
   const st=step(),it=CUR.items[st.i],e=EX[it.id],set=it.sets[st.j],nSteps=CUR.steps.length;
-  const head=`<div class="row between"><span class="dim small">Exercise ${st.i+1} of ${CUR.items.length} · <span id="total">${mmss(CUR.secs)}</span></span>
+  const main=CUR.items.filter(x=>!x.kind),label=it.kind==='warm'?'Warm-up':it.kind==='cool'?'Cool-down':`Exercise ${main.indexOf(it)+1} of ${main.length}`;
+  const head=`<div class="row between"><span class="dim small">${label} · <span id="total">${mmss(CUR.secs)}</span> · <span id="kcal">${Math.round(CUR.kcal||0)}</span> kcal</span>
     <button class="ghost" style="flex:0;padding:8px 12px" id="quit">Leave</button></div>
     <div class="bar" style="margin:8px 0 16px"><i style="width:${100*CUR.pos/nSteps}%"></i></div>`;
   let body='';
   if(st.k!=='work'){
     body=`<p class="dim">${st.k==='ready'?'Get ready':'Rest'}</p><div class="big" id="clock">${Math.ceil(CUR.left)}</div>
-    <div class="card" style="text-align:left"><p class="dim small">${st.k==='ready'?'First':'Next'}: set ${st.j+1} of ${it.sets.length}</p><h2>${h(e.n)}</h2>
+    <div class="card" style="text-align:left">${figBox(it.id)}<p class="dim small">${st.k==='ready'?'First':'Next'}: ${it.kind?'30 seconds':`set ${st.j+1} of ${it.sets.length}`}</p><h2>${h(e.n)}</h2>
     <p class="small">${CUR.test?'Test: as many as you can':target(it)}${e.t==='weight'?` at ${set.kg||'?'} kg`:''}</p><p class="dim small">${h(e.c)}</p>
     <a class="small" target="_blank" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.n+' proper form')}">Watch how</a></div>
     <div class="row"><button class="ghost" id="add">+15 s</button><button id="skip">Skip</button></div>`;
   }else if(e.t==='time'){
-    body=`<p class="dim">Set ${st.j+1} of ${it.sets.length}</p><h2>${h(e.n)}</h2><div class="big" id="clock">${CUR.left!=null?Math.ceil(CUR.left):0}</div>
+    body=`<p class="dim">${it.kind?label:`Set ${st.j+1} of ${it.sets.length}`}</p><h2>${h(e.n)}</h2>${figBox(it.id)}<div class="big" id="clock" style="font-size:72px">${CUR.left!=null?Math.ceil(CUR.left):0}</div>
     <p class="dim small">${CUR.test?'Hold as long as you can, then tap Stop':'seconds left'}</p>
     <div class="row"><button class="ghost" id="pause">Pause</button><button id="stop">${CUR.test?'Stop':'Stop early'}</button></div>`;
   }else{
     const kgNeeded=e.t==='weight';
-    body=`<p class="dim">Set ${st.j+1} of ${it.sets.length}</p><h2>${h(e.n)}</h2>
+    body=`<p class="dim">Set ${st.j+1} of ${it.sets.length}</p><h2>${h(e.n)}</h2>${figBox(it.id)}
     <div class="row" style="justify-content:center;gap:16px;margin:12px 0"><button class="ghost" id="minus" style="flex:0;width:64px;font-size:28px">−</button>
-      <div class="big" id="reps" style="flex:0;min-width:120px">${set.reps}</div><button class="ghost" id="plus" style="flex:0;width:64px;font-size:28px">+</button></div>
+      <div class="big" id="reps" style="flex:0;min-width:120px;font-size:72px">${set.reps}</div><button class="ghost" id="plus" style="flex:0;width:64px;font-size:28px">+</button></div>
     <p class="dim small">${CUR.test?'As many as you can, then set the number you did':'reps · tap − if you did fewer'}</p>
     ${kgNeeded?`<div class="row" style="max-width:220px;margin:8px auto"><input type="number" inputmode="decimal" id="kg" placeholder="kg" value="${set.kg}"><span class="dim" style="flex:0">kg</span></div>
       ${!S.weight[it.id]?'<p class="dim small">First time: pick a weight you can lift about 12 times with good form.</p>':''}`:''}
@@ -389,6 +536,7 @@ function draw(){
   app.innerHTML=`<div style="text-align:center">${head}${body}</div>`;
   $('#quit').onclick=()=>{CUR.paused=true;if(confirm('Leave this workout? Your place is saved so you can continue later.')){clearInterval(TICK);keepAwake(false);home()}else CUR.paused=false};
   const on=(id,f)=>{const b=$(id);if(b)b.onclick=f};
+  app.querySelectorAll('.figbox').forEach(b=>b.onclick=nextSpeed);
   on('#skip',()=>next());
   on('#add',()=>{CUR.left+=15;$('#clock').textContent=Math.ceil(CUR.left)});
   on('#pause',()=>{CUR.paused=!CUR.paused;$('#pause').textContent=CUR.paused?'Resume':'Pause'});
@@ -403,25 +551,27 @@ function draw(){
 }
 function finish(){
   clearInterval(TICK);
-  const s=CUR,sets=s.items.flatMap(it=>it.sets).filter(x=>x.done);
+  const s=CUR,sets=mainItems(s).flatMap(it=>it.sets).filter(x=>x.done);
   if(!sets.length){keepAwake(false);delete S.draft;save();return home()}
   const before=levelInfo().l;let xp=0;const notes=[];
   if(s.test){
     const prev=S.tests.filter(t=>t.kind==='test').pop();xp=200;const res={date:today(),kind:'test'};
-    s.items.forEach(it=>{const best=Math.max(...it.sets.filter(x=>x.done).map(x=>+x.reps||0),0);res[it.slot]={id:it.id,best};
+    mainItems(s).forEach(it=>{const best=Math.max(...it.sets.filter(x=>x.done).map(x=>+x.reps||0),0);res[it.slot]={id:it.id,best};
       if(prev&&prev[it.slot]&&prev[it.slot].id===it.id&&best>prev[it.slot].best){xp+=50;notes.push(`New record: ${EX[it.id].n} ${best} (was ${prev[it.slot].best})`)}});
     S.tests.push(res);S.lastTest=today();
   }else{
-    s.items.forEach(it=>it.sets.forEach(st=>{if(st.done){xp+=10;if(+st.reps>=+st.plan)xp+=5}}));
+    mainItems(s).forEach(it=>it.sets.forEach(st=>{if(st.done){xp+=10;if(+st.reps>=+st.plan)xp+=5}}));
     xp+=50;
-    s.items.forEach(it=>{const n=progress(it);if(n)notes.push(n)});
-    S.rot++;
+    mainItems(s).forEach(it=>{const n=progress(it);if(n)notes.push(n)});
+    if(s.mode!=='only')S.rot++;      // a focus-only day doesn't use up a plan day
   }
-  S.xp+=xp;const rec={...s,xp,minutes:Math.round(s.secs/60)};delete rec.steps;S.history.push(rec);delete S.draft;save();keepAwake(false);
+  S.xp+=xp;const rec={...s,xp,minutes:Math.round(s.secs/60),kcal:Math.round(s.kcal||0)};delete rec.steps;S.history.push(rec);const earned=newBadges();delete S.draft;save();keepAwake(false);
   const after=levelInfo().l;after>before?cue('lvl',after):cue('done');
-  app.innerHTML=`<h1>Workout complete</h1><div class="card"><div class="rank">+${xp} XP</div><p class="dim">${mmss(s.secs)} · ${sets.length} sets</p>
+  app.innerHTML=`<h1>Workout complete</h1><div class="card"><div class="rank">+${xp} XP</div><p class="dim">${mmss(s.secs)} · ${sets.length} sets · about ${Math.round(s.kcal||0)} kcal</p>
   ${after>before?`<h2 style="margin-top:12px">Level ${after}${rankOf(after)!==rankOf(before)?` · Rank ${rankOf(after)}`:''}</h2>`:''}
   ${notes.map(n=>`<p>${h(n)}</p>`).join('')||'<p class="dim">Same exercises next time. Keep going.</p>'}</div>
+  ${earned.map(b=>`<div class="card"><h2>★ ${h(b.n)}</h2><p class="dim small">Achievement unlocked: ${h(b.d)}.</p></div>`).join('')}
+  ${weekBeat()}
   <button class="wide" id="ok">Done</button>`;
   $('#ok').onclick=home;
 }
@@ -430,11 +580,12 @@ function testDay(){
     const id=slot==='core'?(okFor('plank')?'plank':'dead_bug'):exFor(slot);
     return id&&{slot,id,sets:[{reps:0,plan:0,kg:S.weight[id]??'',done:false}]};
   }).filter(Boolean);
-  session({day:'test',test:true,date:today(),items});
+  session({day:'test',title:'Test day',test:true,date:today(),items:warmCool(items)});
 }
 
 // ---------- progress ----------
 function progressView(){
+  if(newBadges().length)save();  // catches badges earned by restored or older history
   const H=S.history,mins=H.reduce((a,r)=>a+(r.minutes||0),0);
   const days=new Set(H.map(r=>r.date)),now=new Date(),y=now.getFullYear(),m=now.getMonth();
   const first=(new Date(y,m,1).getDay()+6)%7,dim=new Date(y,m+1,0).getDate();
@@ -442,18 +593,83 @@ function progressView(){
   for(let d=1;d<=dim;d++){const k=ymd(new Date(y,m,d));cal+=`<span class="${days.has(k)?'hit':''}${k===today()?' now':''}">${d}</span>`}
   const weeks=[];for(let w=7;w>=0;w--){const d=new Date(weekKey(today())+'T00:00');d.setDate(d.getDate()-7*w);const k=ymd(d);weeks.push(H.filter(r=>weekKey(r.date)===k).length)}
   const maxW=Math.max(S.profile.days,...weeks);
-  const best={};H.forEach(r=>r.items.forEach(it=>it.sets.filter(s=>s.done).forEach(s=>{const v=+s.reps||0;if(!best[it.id]||v>best[it.id])best[it.id]=v})));
+  const best={};H.forEach(r=>r.items.filter(it=>!it.kind).forEach(it=>it.sets.filter(s=>s.done).forEach(s=>{const v=+s.reps||0;if(!best[it.id]||v>best[it.id])best[it.id]=v})));
   const rows=H.slice().reverse().slice(0,30);
+  const B=bmi(),W=(S.bw||[]).slice(-30);
   app.innerHTML=`<div class="row between"><h1>Progress</h1><button class="ghost" style="flex:0" id="back">Back</button></div>
   <div class="card stats"><div><b>${H.length}</b><span class="dim small">Workouts</span></div><div><b>${mins}</b><span class="dim small">Minutes</span></div><div><b>${weekStats().streak}</b><span class="dim small">Weeks on target</span></div></div>
+  ${kcalLog()}
+  <div class="card"><h3>Achievements</h3><div class="chips">${BADGES.map(b=>`<span class="chip${S.badges&&S.badges[b.id]?' on':''}" title="${h(b.d)}">${S.badges&&S.badges[b.id]?'★':'☆'} ${h(b.n)}</span>`).join('')}</div>
+  <p class="dim small">${Object.keys(S.badges||{}).length} of ${BADGES.length} earned.</p></div>
+  <div class="card"><h3>Body</h3>${weightChart(W)}
+  <p class="small">${bodyKg()?`Weight <b>${bodyKg()} kg</b>`:'No weight yet.'}${B?` · BMI <b>${B.toFixed(1)}</b> <span class="dim">(${bmiLabel(B)})</span>`:''}</p>
+  <div class="row"><input type="number" inputmode="decimal" id="wkg" placeholder="Weight kg"><input type="number" inputmode="decimal" id="hcm" placeholder="Height cm" value="${S.height||''}"><button id="wsave" style="flex:0">Save</button></div>
+  <p class="dim small">Log your weight once a week, same time of day. BMI is a rough guide; it can't tell muscle from fat.</p></div>
   <div class="card"><h3>${now.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h3><div class="cal">${['M','T','W','T','F','S','S'].map(d=>`<b>${d}</b>`).join('')}${cal}</div></div>
   <div class="card"><h3>Last 8 weeks</h3><div class="weeks">${weeks.map(n=>`<i style="height:${8+72*n/maxW}px" class="${n>=S.profile.days?'ok':''}" title="${n}"></i>`).join('')}</div>
   <p class="dim small">Green weeks hit your ${S.profile.days}-day target.</p></div>
   <div class="card"><h3>Personal bests</h3>${Object.keys(best).length?Object.entries(best).map(([id,v])=>`<p class="small">${h(EX[id].n)}: <b>${v}</b> ${EX[id].t==='time'?'s':'reps'}</p>`).join(''):'<p class="dim small">Finish a workout to see records.</p>'}</div>
   <h3 style="margin-top:16px">Recent workouts</h3>
-  ${rows.map(r=>`<div class="card"><div class="row between"><h3>${r.test?'Test day':DAYS[r.day].n}</h3><span class="dim small">${r.date} · ${r.minutes||0} min · +${r.xp} XP</span></div>
-  ${r.items.map(it=>{const d=it.sets.filter(s=>s.done);return d.length?`<p class="small">${h(EX[it.id].n)}: <span class="dim">${d.map(s=>(s.kg?s.kg+' kg × ':'')+s.reps).join(', ')}</span></p>`:''}).join('')}</div>`).join('')}`;
+  ${rows.map(r=>`<div class="card"><div class="row between"><h3>${h(r.title||(r.test?'Test day':DAYS[r.day].n))}</h3><span class="dim small">${r.date} · ${r.minutes||0} min${r.kcal?` · ${r.kcal} kcal`:''} · +${r.xp} XP</span></div>
+  ${r.items.filter(it=>!it.kind).map(it=>{const d=it.sets.filter(s=>s.done);return d.length?`<p class="small">${h(EX[it.id].n)}: <span class="dim">${d.map(s=>(s.kg?s.kg+' kg × ':'')+s.reps).join(', ')}</span></p>`:''}).join('')}</div>`).join('')}`;
   $('#back').onclick=home;
+  app.querySelectorAll('[data-kv]').forEach(b=>b.onclick=()=>{S.kview=b.dataset.kv;save();progressView()});
+  $('#wsave').onclick=()=>{const kg=+$('#wkg').value,cm=+$('#hcm').value;
+    if((kg&&(kg<30||kg>300))||(cm&&(cm<100||cm>250)))return alert('Check the numbers: weight in kg, height in cm.');
+    if(kg)logWeight(kg);if(cm)S.height=cm;save();progressView()};
+}
+// ---------- calorie log ----------
+// Totals for today, this week, month and year, and bars for the last days, weeks, months or years.
+const KCAL_PER_KG_FAT=7700;  // ponytail: the common rule of thumb; real fat loss also depends on food
+const monthKey=d=>d.slice(0,7);
+function kcalSum(f){return S.history.filter(r=>f(r.date)).reduce((a,r)=>a+(r.kcal||0),0)}
+function kcalBars(view){
+  const now=new Date(),out=[];
+  if(view==='day')for(let i=6;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);const k=ymd(d);out.push([d.toLocaleDateString(undefined,{weekday:'narrow'}),kcalSum(x=>x===k)])}
+  if(view==='week')for(let i=7;i>=0;i--){const d=new Date(weekKey(today())+'T00:00');d.setDate(d.getDate()-7*i);const k=ymd(d);out.push([String(d.getDate()),kcalSum(x=>weekKey(x)===k)])}
+  if(view==='month')for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),k=ymd(d).slice(0,7);out.push([d.toLocaleDateString(undefined,{month:'narrow'}),kcalSum(x=>monthKey(x)===k)])}
+  if(view==='year')for(let i=4;i>=0;i--){const y=String(now.getFullYear()-i);out.push([y.slice(2),kcalSum(x=>x.startsWith(y))])}
+  return out;
+}
+function kcalLog(){
+  const v=S.kview||'week',t=today(),bars=kcalBars(v),max=Math.max(1,...bars.map(b=>b[1])),all=kcalSum(()=>true);
+  return `<div class="card"><h3>Calories burned</h3>
+  <div class="stats" style="grid-template-columns:repeat(4,1fr);margin-top:8px"><div><b>${kcalSum(x=>x===t)}</b><span class="dim small">Today</span></div>
+  <div><b>${kcalSum(x=>weekKey(x)===weekKey(t))}</b><span class="dim small">Week</span></div><div><b>${kcalSum(x=>monthKey(x)===monthKey(t))}</b><span class="dim small">Month</span></div>
+  <div><b>${kcalSum(x=>x.startsWith(t.slice(0,4)))}</b><span class="dim small">Year</span></div></div>
+  <div class="seg" style="margin-top:10px">${[['day','Days'],['week','Weeks'],['month','Months'],['year','Years']].map(([k,l])=>`<button class="${v===k?'':'ghost'}" data-kv="${k}">${l}</button>`).join('')}</div>
+  <div class="weeks" style="height:96px">${bars.map(([l,n])=>`<i class="ok" style="height:${4+80*n/max}px;position:relative" title="${n} kcal"></i>`).join('')}</div>
+  <div class="row" style="gap:6px">${bars.map(([l])=>`<span class="dim small" style="text-align:center">${l}</span>`).join('')}</div>
+  <p class="small" style="margin-top:8px">All time: <b>${all} kcal</b>, about <b>${(all/KCAL_PER_KG_FAT).toFixed(2)} kg</b> of fat's worth of energy.</p>
+  <p class="dim small">Estimates from each exercise, how long you did it and your weight.</p></div>`;
+}
+
+// ---------- achievements ----------
+const BADGES=[
+  {id:'first',n:'First quest',d:'Finish your first workout',ok:()=>S.history.length>=1},
+  {id:'w10',n:'10 workouts',d:'Finish 10 workouts',ok:()=>S.history.length>=10},
+  {id:'w50',n:'50 workouts',d:'Finish 50 workouts',ok:()=>S.history.length>=50},
+  {id:'w100',n:'100 workouts',d:'Finish 100 workouts',ok:()=>S.history.length>=100},
+  {id:'k1',n:'1,000 kcal',d:'Burn 1,000 kcal in total',ok:()=>kcalSum(()=>true)>=1000},
+  {id:'k5',n:'5,000 kcal',d:'Burn 5,000 kcal in total',ok:()=>kcalSum(()=>true)>=5000},
+  {id:'kg1',n:'1 kg of fat',d:'Burn 7,700 kcal, about 1 kg of fat',ok:()=>kcalSum(()=>true)>=KCAL_PER_KG_FAT},
+  {id:'k25',n:'25,000 kcal',d:'Burn 25,000 kcal in total',ok:()=>kcalSum(()=>true)>=25000},
+  {id:'s2',n:'2-week streak',d:'Hit your weekly target 2 weeks in a row',ok:()=>weekStats().streak>=2},
+  {id:'s4',n:'4-week streak',d:'Hit your weekly target 4 weeks in a row',ok:()=>weekStats().streak>=4},
+  {id:'s12',n:'12-week streak',d:'Hit your weekly target 12 weeks in a row',ok:()=>weekStats().streak>=12},
+  {id:'long',n:'45 minutes',d:'One workout of 45 minutes or more',ok:()=>S.history.some(r=>(r.minutes||0)>=45)},
+  {id:'big',n:'300 kcal day',d:'Burn 300 kcal in one workout',ok:()=>S.history.some(r=>(r.kcal||0)>=300)},
+];
+// Marks newly earned badges and returns them, for the workout-complete screen.
+function newBadges(){S.badges=S.badges||{};return BADGES.filter(b=>!S.badges[b.id]&&b.ok()).map(b=>{S.badges[b.id]=today();return b})}
+
+// Weight over time as a small line chart (last 30 entries).
+function weightChart(W){
+  if(W.length<2)return W.length?'':'<p class="dim small">Your weight chart appears after two entries.</p>';
+  const ks=W.map(x=>x.kg),lo=Math.min(...ks)-1,hi=Math.max(...ks)+1,X=i=>8+i*(284/(W.length-1)),Y=k=>8+64*(hi-k)/(hi-lo);
+  return `<svg viewBox="0 0 300 92" style="width:100%;margin-top:8px"><polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="${W.map((x,i)=>X(i).toFixed(1)+','+Y(x.kg).toFixed(1)).join(' ')}"/>
+    ${W.map((x,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(x.kg).toFixed(1)}" r="3" fill="var(--accent)"/>`).join('')}
+    <text x="8" y="88" fill="#8b95ab" font-size="10">${W[0].date}</text><text x="292" y="88" fill="#8b95ab" font-size="10" text-anchor="end">${W[W.length-1].date}</text></svg>`;
 }
 
 // ---------- backup ----------
@@ -469,6 +685,17 @@ async function backup(){
 }
 const backupDue=()=>S.history.length>0&&(!S.lastBackup||daysBetween(S.lastBackup,today())>=7);
 
+// ---------- daily reminder ----------
+// A web app can't send notifications without a server, so this hands iOS a calendar file: a daily event with an alert.
+function reminder(at){
+  const [hh,mm]=at.split(':'),d=today().replace(/-/g,''),stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Level Up//EN','BEGIN:VEVENT','UID:levelup-daily-reminder','DTSTAMP:'+stamp,
+    `DTSTART:${d}T${hh}${mm}00`,'DURATION:PT30M','RRULE:FREQ=DAILY','SUMMARY:Level Up: today\'s quest',
+    'URL:'+location.href.split('#')[0],'BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:PT0M','DESCRIPTION:Level Up workout','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const url=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));
+  const a=document.createElement('a');a.href=url;a.download='level-up-reminder.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
 // ---------- settings ----------
 function settings(){
   const p=S.profile;
@@ -478,6 +705,15 @@ function settings(){
 
   <button class="ghost wide" id="redo">Answer the questions again</button>
   <p class="dim">Keeps your XP and history. Your levels are set again from your new answers.</p></div>
+  <div class="card small"><h3>Focus</h3><p class="dim">Main focus, in every workout:</p>
+  <select id="mainsel" style="width:100%;padding:10px;border-radius:10px;background:#0f1422;color:var(--text);border:1px solid var(--line);font:inherit">${Object.entries(MAIN).map(([k,v])=>`<option value="${k}"${(p.main||'whole')===k?' selected':''}>${h(v.n)}</option>`).join('')}</select>
+  <p class="dim" style="margin-top:10px">Other areas, mixed in one per workout. Add or remove any time:</p>
+  <div class="chips">${Object.entries(AREAS).map(([k,v])=>`<button class="chip${(p.extras||[]).includes(k)?' on':''}" data-extra="${k}">${v.n}</button>`).join('')}</div>
+  ${p.main==='belly'?'<p class="dim">Belly fat comes off as your overall body fat drops: core work, cardio and full-body training, with a little less food. Ab exercises alone do not burn belly fat.</p>':''}
+  <button class="ghost wide" id="fspd" style="margin-top:6px">Figure speed: ${figSpeed()}×</button>
+  <button class="ghost wide" id="warm" style="margin-top:6px">Warm-up and cool-down: ${S.warm===false?'off':'on'}</button></div>
+  <div class="card small"><h3>Daily reminder</h3><p class="dim">Adds a repeating Level Up event with an alert to your iPhone Calendar.</p>
+  <div class="row"><input type="time" id="rtime" value="${S.remindAt||'18:00'}" style="font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0f1422;color:var(--text)"><button id="remind">Add to Calendar</button></div></div>
   <div class="card small"><h3>Voice coach</h3><button class="ghost wide" id="voice" style="margin:8px 0">Voice cues: ${S.voice===false?'off':'on'}</button>
   <div class="opts">${Object.entries(STYLES).map(([k,v])=>`<button class="opt${(S.style||'coach')===k?' on':''}" data-style="${k}">${v.n} <span class="dim small">· ${v.d}</span></button>`).join('')}</div>
   <p class="dim">Voice</p><select id="vsel" style="width:100%;padding:10px;border-radius:10px;background:#0f1422;color:var(--text);border:1px solid var(--line);font:inherit">${enVoices().map(v=>`<option value="${h(v.voiceURI)}"${voicePick()&&voicePick().voiceURI===v.voiceURI?' selected':''}>${h(v.name)}${FEMALE.test(v.name)?' (female)':''}</option>`).join('')||'<option>Phone default</option>'}</select>
@@ -490,6 +726,11 @@ function settings(){
   $('#back').onclick=home;
   $('#redo').onclick=()=>{Q={};setup(0)};
   $('#voice').onclick=()=>{S.voice=S.voice===false;save();settings()};
+  $('#mainsel').onchange=e=>{p.main=e.target.value;delete S.today;save();settings()};
+  app.querySelectorAll('[data-extra]').forEach(b=>b.onclick=()=>{const a=b.dataset.extra,x=new Set(p.extras||[]);x.has(a)?x.delete(a):x.add(a);p.extras=[...x];delete S.today;save();settings()});
+  $('#fspd').onclick=()=>{nextSpeed();settings()};
+  $('#warm').onclick=()=>{S.warm=S.warm===false;save();settings()};
+  $('#remind').onclick=()=>{S.remindAt=$('#rtime').value||'18:00';save();reminder(S.remindAt)};
   app.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{S.style=b.dataset.style;save();settings();cue('ready','Push-ups')});
   $('#vsel').onchange=e=>{S.voiceName=e.target.value;save()};
   $('#vtest').onclick=()=>cue('half');
