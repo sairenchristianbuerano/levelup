@@ -53,7 +53,7 @@ ok((await ev(`JSON.parse(localStorage.getItem('levelup.v1')).unlocked.join()`)) 
 await ev(`(()=>{S.history=window._keep;S.xp=0;S.chapter=0;S.badges={};S.unlocked=UNLOCKS.map(u=>u.id);delete S.side;save();home()})()`); await sleep(200);
 const home2 = await ev(`document.body.innerText`);
 ok((await ev(`document.querySelectorAll('.side').length`)) === 3 && /Burn \d+ kcal this week/.test(home2), 'three side quests this week (belly focus always has a calorie quest)');
-ok((await ev(`rankOf(1)==='E'&&rankOf(10)==='C'&&rankOf(50)==='SSS'`)), 'rank tiers E to SSS');
+ok((await ev(`rankOf(4)==='E'&&rankOf(5)==='D'&&rankOf(15)==='C'&&rankOf(69)==='SS'&&rankOf(70)==='SSS'`)), 'rank tiers E to SSS widen as levels rise, SSS is 70-100');
 const augPick = await ev(`(()=>{const b=document.querySelector('[data-aug]');const k=b.dataset.aug;b.click();return k})()`); await sleep(200);
 ok((await ev(`JSON.parse(localStorage.getItem('levelup.v1')).aug.id`)) === augPick && /Augment active/.test(await ev(`document.body.innerText`)), 'picking an augment card activates it: ' + augPick);
 // Guided workout: runs itself. SPEED makes timers fast; reps need Done.
@@ -254,12 +254,21 @@ ok((await ev(`(()=>{const sv=JSON.stringify(S.level),st=JSON.stringify(S.tgts),e
 await click('Progress'); await sleep(300);
 ok(/Your levels/.test(await ev('document.body.innerText')) && (await ev(`document.querySelectorAll('.lvrow').length`)) >= 3, 'Progress shows Your levels with a tier per area');
 await ev(`document.querySelector('.lvrow').closest('.card').scrollIntoView()`); await snap('levels'); await click('Back'); await sleep(200);
-ok((await ev(`(()=>{const x=S.xp;S.xp=1e9;const L=levelInfo();S.xp=x;return L.l===100&&L.max&&rankOf(L.l)==='SSS'})()`)), 'level stops at 100 (max level)');
-ok((await ev(`(()=>{const x=S.xp;S.xp=0;for(let l=1;l<99;l++)S.xp+=needFor(l);const a=levelInfo().l;S.xp=x;return a})()`)) === 99, 'level 99 still reachable normally');
+ok((await ev(`(()=>{const x=S.xp,tr=S.trials;S.trials=Object.keys(TRIALS);S.xp=1e9;const L=levelInfo();S.xp=x;S.trials=tr;return L.l===100&&L.max&&rankOf(L.l)==='SSS'})()`)), 'level stops at 100 (max level)');
+ok((await ev(`(()=>{const x=S.xp,tr=S.trials;S.trials=Object.keys(TRIALS);S.xp=0;for(let l=1;l<99;l++)S.xp+=needFor(l);const a=levelInfo().l;S.xp=x;S.trials=tr;return a})()`)) === 99, 'level 99 still reachable normally');
 await ev(`document.querySelector('#rankBtn').click()`); await sleep(300);
 { const r = JSON.parse(await ev(`JSON.stringify({n:document.querySelectorAll('dialog.ranks .rk').length,on:document.querySelector('dialog.ranks .rk.on b')?.textContent,me:rankOf(levelInfo().l)})`));
   ok(r.n === 8 && r.on === r.me, 'tapping the rank shows all 8 tiers with yours highlighted'); }
 await snap('ranks'); await ev(`document.querySelector('#rkClose').click()`); await sleep(200);
 ok((await ev(`!document.querySelector('dialog.ranks')`)), 'rank panel closes');
+// Rank trials: the level waits at each rank's door until its trial is passed
+{ const r = JSON.parse(await ev(`(()=>{const x=S.xp,tr=S.trials;S.trials=[];S.xp=0;for(let l=1;l<20;l++)S.xp+=needFor(l);const L=levelInfo();
+    const p=checkTrials(),L2=levelInfo(),okp=p.every(k=>ready(TRIALS[k]));const card=(home(),!!document.querySelector('#trialcard'));S.xp=x;S.trials=tr;save();home();
+    return JSON.stringify({l:L.l,held:L.held,bank:L.bank>0,okp,l2:L2.l,held2:L2.held||null,card,n:p.length})})()`));
+  ok(r.l === 4 && r.held === 'D' && r.bank, 'without the trial, level holds at 4 (rank E) and XP banks');
+  ok(r.okp && (r.held2 ? r.l2 === ({D:4,C:14,B:24,A:34,S:44,SS:56,SSS:69})[r.held2] && r.card : r.l2 === 20), 'trials pass only when every goal is met; level then climbs to the next door (passed ' + r.n + ', now lv ' + r.l2 + ')'); }
+await ev(`(()=>{window._tx=[S.xp,S.trials];S.trials=['D'];S.xp=0;for(let l=1;l<30;l++)S.xp+=needFor(l);home();document.querySelector('#trialcard')?.scrollIntoView()})()`); await sleep(300); await snap('trial');
+await ev(`document.querySelector('#rankBtn').click()`); await sleep(300); await snap('trial-ranks'); await ev(`document.querySelector('#rkClose').click();[S.xp,S.trials]=window._tx;save();home()`); await sleep(200);
+ok((await ev(`Object.keys(TRIALS).join()===RANKS.slice(0,-1).map(r=>r[1]).reverse().join()&&Object.values(TRIALS).every(t=>t.req().length>=2)`)), 'a trial with 2+ goals guards every rank from D to SSS');
 ok(errors.length === 0, 'no JS errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 ws.close(); process.exit(0);

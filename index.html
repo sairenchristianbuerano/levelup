@@ -252,7 +252,8 @@ const DAYS = {
 const GOALS = {fat:{n:'Lose fat',r:[10,15],w:[10,15],rest:45},muscle:{n:'Build muscle',r:[8,12],w:[8,12],rest:75},
   strong:{n:'Get stronger',r:[6,10],w:[5,8],rest:120},general:{n:'General fitness',r:[8,12],w:[8,12],rest:60}};
 const TIME_RANGE = [20,45];
-const RANKS = [[50,'SSS'],[40,'SS'],[30,'S'],[20,'A'],[15,'B'],[10,'C'],[5,'D'],[1,'E']];
+// Ranks widen as you climb (never narrower than the one below); SSS is the top 30% (70-100).
+const RANKS = [[70,'SSS'],[57,'SS'],[45,'S'],[35,'A'],[25,'B'],[15,'C'],[5,'D'],[1,'E']];
 const RANK_COLOR={E:'#9aa7b8',D:'#7cf0c4',C:'#8fe3ff',B:'#7aa8ff',A:'#b58cff',S:'#ffd27a',SS:'#ff9f5a',SSS:'#ff6b8b'};
 
 // ---------- state ----------
@@ -280,8 +281,9 @@ function ladder(slot){const L=LADDER[slot],e=S.profile.place;return L[e]||L.bw}
 const TIERS=['Basic','Intermediate','Advanced'];
 function tierOf(slot,id){const L=ladder(slot);const i=L?L.indexOf(id):-1;return i<0||L.length<2?null:Math.min(2,Math.floor(3*i/L.length))}
 const tierTag=t=>t==null?'':`<span class="chip tier t${t}">${TIERS[t]}</span>`;
+const trainedSlots=()=>[...new Set([...Object.keys(S.level||{}),...S.history.flatMap(r=>r.items.filter(it=>!it.kind&&it.slot).map(it=>it.slot))])].filter(k=>LADDER[k]&&ladder(k)?.length>1);
 function levelsCard(){
-  const slots=[...new Set([...Object.keys(S.level||{}),...S.history.flatMap(r=>r.items.filter(it=>!it.kind&&it.slot).map(it=>it.slot))])].filter(k=>LADDER[k]&&ladder(k)?.length>1);
+  const slots=trainedSlots();
   if(!slots.length)return '';
   const rows=slots.map(k=>{const L=ladder(k),id=exFor(k);if(!id)return null;const t=tierOf(k,id),i=L.indexOf(id),nx=L.slice(i+1).find(okFor);
     return {t,html:`<div class="lvrow"><div><b>${h(k[0].toUpperCase()+k.slice(1))}</b> <span class="dim small">${h(EX[id].n)}, move ${i+1} of ${L.length}</span></div>
@@ -379,7 +381,10 @@ const kcalPerMin=met=>met*3.5*(bodyKg()||70)/200;
 // ---------- xp and ranks ----------
 function needFor(lvl){return 100+50*(lvl-1)}
 const MAX_LV=100;  // highest level; XP past it still counts in S.xp
-function levelInfo(){let xp=S.xp,l=1;while(l<MAX_LV&&xp>=needFor(l)){xp-=needFor(l);l++}return l>=MAX_LV?{l,xp:1,need:1,max:true}:{l,xp,need:needFor(l)}}
+// A rank trial sits at the door of every rank: the level holds there (XP banks) until the trial is passed.
+function levelInfo(){let xp=S.xp,l=1;const pass=S.trials||[];
+  while(l<MAX_LV&&xp>=needFor(l)){const r=RANKS.find(([m])=>m===l+1);if(r&&!pass.includes(r[1]))return{l,xp:needFor(l),need:needFor(l),held:r[1],bank:xp-needFor(l)};xp-=needFor(l);l++}
+  return l>=MAX_LV?{l,xp:1,need:1,max:true}:{l,xp,need:needFor(l)}}
 function rankOf(l){return RANKS.find(([m])=>l>=m)[1]}
 // Tap the rank badge: every tier, its level range, and where you are in it.
 function showRanks(){const L=levelInfo(),up=RANKS.slice().reverse(),cur=rankOf(L.l);
@@ -387,7 +392,7 @@ function showRanks(){const L=levelInfo(),up=RANKS.slice().reverse(),cur=rankOf(L
     const pct=on?Math.round(100*(L.l-lv+(L.max?1:L.xp/L.need))/(top-lv+1)):past?100:0;
     return `<div class="rk${on?' on':''}${past?' past':''}"><b style="color:${RANK_COLOR[r]}">${r}</b><div style="flex:1"><div class="row between"><span class="small">Level ${lv}${top>lv?`–${top}`:''}</span>
       <span class="small ${on?'':'dim'}">${on?`You · Lv ${L.l}`:past?'Cleared':'Locked'}</span></div><div class="bar"><i style="width:${pct}%;background:${RANK_COLOR[r]}"></i></div>
-      ${on&&i<up.length-1?`<p class="dim small">${up[i+1][0]-L.l} level${up[i+1][0]-L.l>1?'s':''} to rank ${up[i+1][1]}</p>`:''}</div></div>`}).reverse().join('');
+      ${on&&i<up.length-1?`<p class="dim small">${L.held?`Trial for rank ${L.held} waiting`:`${up[i+1][0]-L.l} level${up[i+1][0]-L.l>1?'s':''} to rank ${up[i+1][1]}`}</p>`:''}${TRIALS[r]&&!past&&!on?`<p class="dim small">Trial: ${TRIALS[r].req().map(([n,,t,x=''])=>`${h(n)} ${t}${x}`).join(' · ')}</p>`:''}</div></div>`}).reverse().join('');
   const d=document.createElement('dialog');d.className='ranks';
   d.innerHTML=`<div class="row between"><h2>Rank tiers</h2><button class="ghost" style="flex:0" id="rkClose">Close</button></div>${rows}`;
   document.body.append(d);d.showModal();const bye=()=>{d.close();d.remove()};d.querySelector('#rkClose').onclick=bye;d.onclick=e=>{if(e.target===d)bye()};d.oncancel=bye}
@@ -504,11 +509,12 @@ function finishSetup(){
 
 function home(){
   const claimed=S.history?claimQuests():[];if(claimed.length){newBadges();save()}
+  if(S.history&&checkTrials().length)save();
   const L=levelInfo(),w=weekStats(),st=stats(),dayN=daysBetween(S.start,today())+1;
   const testDue=daysBetween(S.lastTest,today())>=28;
   const dk=nextDay(),f=todayFocus(),preview=buildSession(dk,f);
   app.innerHTML=`
-  <div class="row between"><div><h1>Level ${L.l}</h1><p class="dim small">${L.max?'Max level':`${L.xp} / ${L.need} XP to level ${L.l+1}`}</p></div>
+  <div class="row between"><div><h1>Level ${L.l}</h1><p class="dim small">${L.max?'Max level':L.held?`Rank ${L.held} trial waiting · ${L.bank.toLocaleString()} XP banked`:`${L.xp} / ${L.need} XP to level ${L.l+1}`}</p></div>
   <button class="plain" id="rankBtn" style="flex:0;text-align:center" aria-label="See all rank tiers"><div class="rank" style="color:${RANK_COLOR[rankOf(L.l)]}">${rankOf(L.l)}</div><div class="dim small">rank ›</div></button></div>
   ${claimed.map(q=>`<div class="card"><h3>${h(q)}</h3></div>`).join('')}
   <div class="bar"><i style="width:${100*L.xp/L.need}%"></i></div>
@@ -533,6 +539,7 @@ function home(){
   ${preview.items.some(it=>it.kind==='cool')?`<p class="dim small">Cool-down stretches · 2 min</p>`:''}
   <p class="dim small">About ${estMin(preview)} minutes, about ${Math.round(estKcal(preview))} kcal. Tap start and follow along.</p>
   <button class="wide" id="go" style="margin-top:8px">Start workout</button></div>
+  ${trialCard()}
   ${unlockCard()}
   ${unl('class')?classCard():''}
   ${unl('dungeon')?dungeonTeaser():''}
@@ -742,6 +749,7 @@ function finish(){
   const prev=S.history[S.history.length-1];
   if(s.bonus&&prev&&prev.date===s.date){prev.items.push(...rec.items);prev.xp+=xp;prev.kcal=(prev.kcal||0)+rec.kcal;prev.minutes=(prev.minutes||0)+rec.minutes}  // a bonus round joins today's workout
   else S.history.push(rec);
+  checkTrials().forEach(r=>notes.push(`Rank trial passed: welcome to rank ${r}!`));
   const quests=claimQuests(),earned=newBadges(),bonus=!s.test&&!s.bonus&&!s.dungeon&&unl('bonus')?suggestBonus(s):null,restAsk=!s.test&&!s.bonus&&!s.dungeon?suggestRest():null;
   let evolve=null;if(s.dungeon&&s.dungeon.won&&!s.dungeon.evo){if(Math.random()<evoChance()){evolve=monster(s.dungeon.d,s.dungeon.f,true);S.evoCh=0}else S.evoCh=Math.min(1,evoChance()+EVO_STEP)}
   {const L2=levelInfo().l;if(L2>before)logEvent('level',`Reached level ${L2}`);if(rankOf(L2)!==rankOf(before))logEvent('rank',`Rank ${rankOf(L2)}`);
@@ -792,6 +800,21 @@ const UNLOCKS=[ // req: [label, value, target, unit]
 const unl=id=>(S.unlocked||[]).includes(id),nextUnlock=()=>UNLOCKS.find(u=>!unl(u.id)),ready=u=>u.req().every(([,v,t])=>v>=t);
 const reqRows=u=>u.req().map(([n,v,t,x=''])=>`<div class="row between small" style="margin-top:8px"><span>${v>=t?'✓ ':''}${h(n)}</span><span class="dim" style="flex:0;white-space:nowrap">${Math.min(v,t)}${x} / ${t}${x}</span></div>
   <div class="bar" style="height:8px;margin-top:4px"><i style="width:${Math.min(100,100*v/t)}%"></i></div>`).join('');
+// What each rank asks before it lets you in: what your training should show by then.
+const atTier=t=>trainedSlots().filter(k=>{const id=exFor(k);return id&&tierOf(k,id)>=t}).length,dgCleared=()=>(S.dg?.cleared||[]).length,clsFinished=()=>(S.clsDone||[]).length;
+const TRIALS={
+  D:{d:'Show up and finish what you start.',req:()=>[['Workouts',normalH().length,5],['Sets hit, last 3 workouts',hitRate(3),75,'%']]},
+  C:{d:'Make it a habit and climb your first ladder.',req:()=>[['Weeks on target',targetWeeks(),2],['Areas at Intermediate',atTier(1),1]]},
+  B:{d:'Steady weeks and solid form across the body.',req:()=>[['Weeks on target',targetWeeks(),4],['Areas at Intermediate',atTier(1),3],['Sets hit, last 4 workouts',hitRate(4),85,'%']]},
+  A:{d:'Prove it in a dungeon.',req:()=>[['Weeks on target',targetWeeks(),6],['Areas at Intermediate',atTier(1),4],['Dungeons cleared',dgCleared(),1]]},
+  S:{d:'Reach Advanced and master a class.',req:()=>[['Weeks on target',targetWeeks(),10],['Areas at Advanced',atTier(2),1],['Classes finished',clsFinished(),1]]},
+  SS:{d:'Advanced in several areas, deeper dungeons.',req:()=>[['Weeks on target',targetWeeks(),16],['Areas at Advanced',atTier(2),3],['Dungeons cleared',dgCleared(),3]]},
+  SSS:{d:'The top: half a year of steady training.',req:()=>[['Weeks on target',targetWeeks(),24],['Areas at Advanced',atTier(2),5],['Classes finished',clsFinished(),2],['Sets hit, last 6 workouts',hitRate(6),90,'%']]},
+};
+function checkTrials(){const passed=[];for(let L=levelInfo();L.held&&ready(TRIALS[L.held]);L=levelInfo()){S.trials=[...(S.trials||[]),L.held];passed.push(L.held);logEvent('rank',`Passed the rank ${L.held} trial`)}return passed}
+function trialCard(){const L=levelInfo();if(!L.held)return '';const T=TRIALS[L.held];
+  return `<div class="card" id="trialcard"><p class="small" style="color:${RANK_COLOR[L.held]}">Rank trial · ${rankOf(L.l)} → ${L.held}</p><h3>${h(T.d)}</h3>
+  <p class="dim small">Your level waits at ${L.l} until you pass. XP still counts: ${L.bank.toLocaleString()} XP banked.</p>${reqRows(T)}</div>`}
 function unlockCard(){const u=nextUnlock();if(!u)return '';const r=ready(u);
   return `<div class="card" id="unlockcard"><p class="dim small" style="${r?'color:var(--good)':''}">${r?'Recommended for you':'Next unlock'}</p><h3>${h(u.n)}</h3><p class="dim small">${h(u.d)}</p>
   ${r?`<p class="small">Your training says you're ready.</p><button class="wide" data-unlock="${u.id}">Unlock ${h(u.n.toLowerCase())}</button>`:reqRows(u)}</div>`}
