@@ -44,6 +44,13 @@ a{color:var(--accent)}
 .fig{width:100%;max-width:250px;height:auto;display:block;margin:4px auto}
 .thumb{width:52px;height:44px;flex:0 0 52px;background:var(--field);border-radius:8px}
 .qi{display:flex;gap:10px;align-items:center;margin:6px 0}.qi>div{flex:1}
+.chip.tier{font-size:11px;padding:2px 8px;font-weight:600;vertical-align:middle}.tier.t0{color:var(--good)}.tier.t1{color:var(--warn)}.tier.t2{color:var(--accent)}
+.lvrow{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.tbar{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:5px 0 2px}
+.tbar i{height:5px;background:var(--field);border-radius:3px}.tbar i.on.t0{background:var(--good)}.tbar i.on.t1{background:var(--warn)}.tbar i.on.t2{background:var(--accent)}
+.plain{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}
+dialog.ranks{background:var(--card);color:var(--text);border:1px solid var(--line);max-width:420px;width:92vw;padding:16px}dialog.ranks::backdrop{background:#0009}
+.rk{display:flex;gap:12px;align-items:center;padding:8px 6px;margin-top:4px}.rk>b{width:38px;text-align:center;font-size:20px;font-weight:800}
+.rk.on{background:var(--field);box-shadow:inset 3px 0 var(--accent)}.rk.on>b{animation:rglow 3.2s ease-in-out infinite}.rk:not(.on):not(.past){opacity:.55}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{background:var(--field);border:1px solid var(--line);color:var(--text);font-weight:500;padding:7px 11px;border-radius:18px;font-size:14px}
 .chip.on{border-color:var(--accent);background:var(--sel);color:var(--accent)}
 .figbox{cursor:pointer}.seg{display:flex;gap:6px}.seg button{flex:1;padding:8px 6px;font-size:14px}
@@ -72,7 +79,9 @@ button.ghost{border:0;background:var(--field);color:var(--accent)}
 .chip.on{background:var(--sel);color:var(--accent)}
 input[type=number],input[type=text],input[type=time],select{border-radius:0!important;background:var(--field)!important;color:var(--text)!important;border:1px solid var(--line)!important}
 .rank{width:54px;height:60px;display:flex;align-items:center;justify-content:center;margin:0 auto;font-size:28px;background:var(--field);
-  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);animation:rglow 3.2s ease-in-out infinite}
+@keyframes rglow{0%,100%{text-shadow:0 0 2px currentColor}50%{text-shadow:0 0 10px currentColor,0 0 22px currentColor}}
+@media (prefers-reduced-motion:reduce){.rank{animation:none;text-shadow:0 0 8px currentColor}}
 .big,.stats b{font-variant-numeric:tabular-nums;font-weight:600}
 .thumb{border-radius:0;background:var(--field)}
 .cal span{border-radius:0;position:relative}.cal .ev::after,.cal .brk::after{content:'';position:absolute;left:50%;bottom:2px;width:5px;height:5px;margin-left:-2.5px;background:var(--warn)}.cal .brk::after{background:var(--bad)}
@@ -159,6 +168,25 @@ const EX = {
   donkey_kick:{n:'Donkey kick',t:'reps',c:'On hands and knees, keep the knee bent and push one foot up toward the ceiling. Reps per leg.',avoid:['wrists']},
   mountain_climber:{n:'Mountain climbers',t:'time',c:'High plank, drive the knees toward the chest one after the other.',avoid:['wrists']},
   high_knees:{n:'High knees',t:'time',c:'Run in place, knees up to hip height, land softly.',avoid:['knees']},
+  // added 31 Dec: more bodyweight moves
+  reverse_lunge:{n:'Reverse lunge',t:'reps',c:'Stand tall. Step one foot back and lower until both knees bend to about 90, back knee just above the floor. Push through the front heel to stand. Alternate legs; count each leg as 1.',avoid:['knees']},
+  sumo_squat:{n:'Sumo squat',t:'reps',c:'Feet wider than shoulders, toes turned out. Sit straight down, pushing the knees out over the toes, chest up. Squeeze your glutes to stand.'},
+  step_up:{n:'Step-up',t:'reps',c:'Face a sturdy step or low chair. Put one whole foot on it, push through that heel to stand up on it, then step down slowly. Reps per leg.',avoid:['knees']},
+  jump_squat:{n:'Jump squat',t:'reps',c:'Squat down, then jump straight up. Land softly on the balls of your feet and sink straight into the next squat.',avoid:['knees']},
+  towel_row:{n:'Door towel row',t:'reps',c:'Loop a towel round both handles of a closed, locked door. Hold the ends, feet close to the door, lean back with straight arms. Pull your chest to your hands, squeeze the shoulder blades, lower slowly.'},
+  inverted_row:{n:'Table row',t:'reps',c:'Lie under a sturdy table, grip the edge, heels on the floor, body straight. Pull your chest up to the edge, then lower slowly. Test that the table can hold you first.',avoid:['shoulders']},
+  backpack_ext:{n:'Backpack triceps extension',t:'reps',c:'Hold a loaded backpack overhead with both hands. Keep the elbows pointing up, lower it behind your head, then straighten the arms.',avoid:['shoulders']},
+  backpack_hammer:{n:'Backpack hammer curl',t:'reps',c:'Hold the backpack straps with palms facing each other, elbows at your sides. Curl up to the chest, lower slowly.'},
+  backpack_press:{n:'Backpack overhead press',t:'reps',c:'Hold a loaded backpack at shoulder height. Brace your belly, press it straight up until the arms are straight, lower slowly.',avoid:['shoulders']},
+  wall_angel:{n:'Wall angel',t:'reps',c:'Back, head and bottom against a wall, arms in a goalpost shape against it. Slide the arms up the wall and back down without letting them come off it.'},
+  plank_tap:{n:'Plank shoulder taps',t:'reps',c:'High plank, feet a little apart. Lift one hand and tap the opposite shoulder without letting the hips rock. Alternate; count each tap.',avoid:['wrists']},
+  heel_taps:{n:'Heel taps',t:'reps',c:'Lie on your back, knees bent, feet flat. Lift the shoulders a little and reach side to side to touch each heel. Count each tap.'},
+  flutter_kicks:{n:'Flutter kicks',t:'time',c:'Lie on your back, hands under your bottom, lower back pressed down. Lift the straight legs a little and kick them up and down in small, quick moves.',avoid:['back']},
+  butt_kicks:{n:'Butt kicks',t:'time',c:'Jog in place, kicking each heel up toward your bottom. Stay light on your feet.',avoid:['knees']},
+  jump_rope:{n:'Jump rope (no rope)',t:'time',c:'Small hops on the balls of your feet, wrists turning as if you hold a rope. Keep the jumps low and quick.',avoid:['knees']},
+  skater:{n:'Skaters',t:'time',c:'Leap sideways from one foot to the other, landing softly on one leg with a slight bend, like a speed skater. Swing the arms across.',avoid:['knees']},
+  inchworm:{n:'Inchworm',t:'reps',c:'Stand, fold forward and put your hands on the floor (bend the knees if you need to). Walk the hands out to a plank, then walk them back and stand up.',avoid:['wrists']},
+  bear_crawl:{n:'Bear crawl',t:'time',c:'On hands and feet, knees hovering just off the floor, back flat. Crawl forward and back with small steps, opposite hand and foot together.',avoid:['wrists']},
   // warm-up and cool-down (30 s each, no XP)
   arm_circles:{n:'Arm circles',t:'time',c:'Big slow circles with both arms, forward then back.'},
   hip_circles:{n:'Hip circles',t:'time',c:'Hands on hips, draw slow circles with the hips. Switch direction halfway.'},
@@ -167,11 +195,23 @@ const EX = {
   chest_stretch:{n:'Chest opener',t:'time',c:'Clasp the hands behind you, lift the chest, squeeze the shoulder blades.'},
   child_pose:{n:"Child's pose",t:'time',c:'Kneel, sit back on the heels, reach the arms forward and breathe.',avoid:['knees']},
   cobra:{n:'Cobra stretch',t:'time',c:'Lie face down, hands under the shoulders, gently lift the chest. Hips stay down.',avoid:['back']},
+  leg_swings:{n:'Leg swings',t:'time',c:'Hold a wall for balance and swing one straight leg forward and back, a little higher each time. Switch legs halfway.'},
+  torso_twist:{n:'Torso twists',t:'time',c:'Feet planted, arms loose, turn the upper body side to side and let the arms swing round.'},
+  cat_cow:{n:'Cat-cow',t:'time',c:'On hands and knees. Breathe in and let the belly drop, looking up; breathe out and round the back, chin to chest. Move slowly.',avoid:['wrists']},
+  good_morning:{n:'Good morning',t:'time',c:'Hands behind your head, soft knees. Push the hips back and tip forward with a flat back until you feel the back of the legs, then stand up tall.',avoid:['back']},
+  hip_flexor_stretch:{n:'Hip flexor stretch',t:'time',c:'Kneel on one knee, other foot in front. Tuck the hips under and shift forward until the front of the back hip stretches. Switch sides halfway.',avoid:['knees']},
+  downward_dog:{n:'Downward dog',t:'time',c:'From hands and knees, lift the hips up and back into an upside-down V. Press the heels toward the floor and let the head hang.',avoid:['wrists','shoulders']},
+  figure_four:{n:'Figure-four stretch',t:'time',c:'Lie on your back, knees bent. Cross one ankle over the other knee and pull that leg toward you until the hip stretches. Switch halfway.'},
+  triceps_stretch:{n:'Triceps stretch',t:'time',c:'Reach one arm up, bend it so the hand drops behind your head, and gently push that elbow with the other hand. Switch halfway.'},
+  calf_stretch:{n:'Calf stretch',t:'time',c:'Hands on a wall, one foot back with the leg straight and the heel down. Lean in until the calf stretches. Switch halfway.'},
 };
-const WARM=['arm_circles','march','hip_circles','step_jack'],COOL=['quad_stretch','hamstring_stretch','chest_stretch','child_pose','cobra'];
+// Warm-up: one move to raise the heart rate, then 3 mobility moves; cool-down: 4 stretches. Both rotate each workout.
+const WARM_UP=['march','step_jack','butt_kicks'],WARM=['arm_circles','hip_circles','leg_swings','torso_twist','cat_cow','good_morning'],
+  COOL=['quad_stretch','hamstring_stretch','chest_stretch','child_pose','cobra','hip_flexor_stretch','downward_dog','figure_four','triceps_stretch','calf_stretch'];
+const rotate=(list,n,k)=>{const ok=list.filter(okFor);return Array.from({length:Math.min(k,ok.length)},(_,i)=>ok[(n+i)%ok.length])};
 // Calories: MET values (energy cost) roughly from the Compendium of Physical Activities. kcal/min = MET x 3.5 x kg / 200.
 // ponytail: estimates by exercise type, not a heart-rate measurement.
-const MET={jumping_jack:8,burpee:8,squat_thrust:8,mountain_climber:8,high_knees:8,step_jack:4.5,march:4,incline_walk:6,
+const MET={jump_squat:8,skater:7,jump_rope:8,butt_kicks:7,bear_crawl:7,inchworm:5,plank_tap:4,step_up:5,reverse_lunge:4,leg_swings:3,torso_twist:3,cat_cow:2.5,good_morning:3.5,hip_flexor_stretch:2.3,downward_dog:2.5,figure_four:2.3,triceps_stretch:2.3,calf_stretch:2.3,jumping_jack:8,burpee:8,squat_thrust:8,mountain_climber:8,high_knees:8,step_jack:4.5,march:4,incline_walk:6,
   arm_circles:3,hip_circles:3,quad_stretch:2.3,hamstring_stretch:2.3,chest_stretch:2.3,child_pose:2.3,cobra:2.3};
 const metOf=id=>MET[id]??(EX[id].t==='weight'?5:3.8);
 const REST_MET=1.3;
@@ -179,21 +219,21 @@ const REST_MET=1.3;
 // Ladders: easiest first. Index into the ladder = your level for that slot.
 const LADDER = {
   push:{bw:['wall_pushup','incline_pushup','knee_pushup','pushup','decline_pushup','diamond_pushup'],db:['db_floor_press'],gym:['chest_press']},
-  pull:{bw:['bird_dog','snow_angel','superman','backpack_row'],db:['db_row'],gym:['lat_pulldown']},
+  pull:{bw:['bird_dog','snow_angel','superman','towel_row','backpack_row','inverted_row'],db:['db_row'],gym:['lat_pulldown']},
   row:{bw:null,db:null,gym:['seated_row']},
   press:{bw:null,db:['db_press'],gym:['shoulder_press']},
-  legs:{bw:['sit_to_stand','squat','split_squat','bulgarian'],db:['goblet_squat'],gym:['leg_press']},
+  legs:{bw:['sit_to_stand','squat','step_up','reverse_lunge','split_squat','bulgarian','jump_squat'],db:['goblet_squat'],gym:['leg_press']},
   hinge:{bw:['glute_bridge','sl_bridge','couch_thrust'],db:['db_rdl'],gym:['db_rdl']},
   core:{bw:['dead_bug','plank','side_plank','hollow'],db:null,gym:null},
-  cardio:{bw:['march','step_jack','jumping_jack','squat_thrust','burpee'],db:null,gym:['incline_walk']},
-  abs:{bw:['crunch','bicycle','russian_twist','leg_raise','v_up'],db:null,gym:null},
+  cardio:{bw:['march','butt_kicks','step_jack','jumping_jack','jump_rope','skater','squat_thrust','burpee'],db:null,gym:['incline_walk']},
+  abs:{bw:['crunch','heel_taps','bicycle','russian_twist','flutter_kicks','leg_raise','v_up'],db:null,gym:null},
   chest:{bw:['wide_knee_pushup','wide_pushup'],db:['db_fly'],gym:['db_fly']},
-  triceps:{bw:['bench_dip'],db:['db_overhead_ext'],gym:['cable_pushdown']},
-  biceps:{bw:['backpack_curl'],db:['db_curl'],gym:['db_curl']},
-  shoulders:{bw:['pike_pushup'],db:['db_lateral'],gym:['db_lateral']},
+  triceps:{bw:['backpack_ext','bench_dip'],db:['db_overhead_ext'],gym:['cable_pushdown']},
+  biceps:{bw:['backpack_curl','backpack_hammer'],db:['db_curl'],gym:['db_curl']},
+  shoulders:{bw:['wall_angel','backpack_press','plank_tap','pike_pushup'],db:['db_lateral'],gym:['db_lateral']},
   calves:{bw:['calf_raise','sl_calf_raise'],db:null,gym:null},
-  glutes:{bw:['donkey_kick'],db:null,gym:null},
-  hiit:{bw:['mountain_climber','high_knees'],db:null,gym:null},
+  glutes:{bw:['donkey_kick','sumo_squat'],db:null,gym:null},
+  hiit:{bw:['mountain_climber','high_knees','inchworm','bear_crawl'],db:null,gym:null},
 };
 // Body areas you can focus on: each adds its slots (exercises) to a workout.
 const AREAS={abs:{n:'Abs',s:['abs','core']},chest:{n:'Chest',s:['push','chest']},triceps:{n:'Triceps',s:['triceps']},biceps:{n:'Biceps',s:['biceps']},
@@ -221,6 +261,11 @@ const KEY='levelup.v1';
 const NATIVE=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.native;
 const post=m=>{try{NATIVE&&NATIVE.postMessage(m)}catch(e){}};
 let S = load();
+// 31 Dec: new rungs went into the bodyweight ladders. Keep everyone on the exact move they were doing.
+{const OLD={pull:['bird_dog','snow_angel','superman','backpack_row'],legs:['sit_to_stand','squat','split_squat','bulgarian'],cardio:['march','step_jack','jumping_jack','squat_thrust','burpee'],
+  abs:['crunch','bicycle','russian_twist','leg_raise','v_up'],triceps:['bench_dip'],shoulders:['pike_pushup']};
+ if(S&&S.level&&!S.ladderV){for(const [k,L] of Object.entries(OLD)){const i=S.level[k];if(i!=null){const j=LADDER[k].bw.indexOf(L[Math.min(i,L.length-1)]);if(j>=0)S.level[k]=j}}S.ladderV=2}
+ else if(S&&!S.ladderV)S.ladderV=2}
 if(S){S.tgts=S.tgts||{};if(S.voice===undefined)S.voice=true}
 function load(){if(NATIVE&&window.NATIVE_STATE!==undefined)return window.NATIVE_STATE;try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 function save(){S.updatedAt=Math.max(Date.now(),(S.updatedAt||0)+1);  // never older than what we last had, even if another phone's clock runs ahead
@@ -231,6 +276,22 @@ const daysBetween=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
 
 // Equipment the slot actually uses: weights only where a weighted exercise exists, else bodyweight.
 function ladder(slot){const L=LADDER[slot],e=S.profile.place;return L[e]||L.bw}
+// Basic / Intermediate / Advanced: where a move sits on its bodyweight ladder (thirds, easiest first).
+const TIERS=['Basic','Intermediate','Advanced'];
+function tierOf(slot,id){const L=ladder(slot);const i=L?L.indexOf(id):-1;return i<0||L.length<2?null:Math.min(2,Math.floor(3*i/L.length))}
+const tierTag=t=>t==null?'':`<span class="chip tier t${t}">${TIERS[t]}</span>`;
+function levelsCard(){
+  const slots=[...new Set([...Object.keys(S.level||{}),...S.history.flatMap(r=>r.items.filter(it=>!it.kind&&it.slot).map(it=>it.slot))])].filter(k=>LADDER[k]&&ladder(k)?.length>1);
+  if(!slots.length)return '';
+  const rows=slots.map(k=>{const L=ladder(k),id=exFor(k);if(!id)return null;const t=tierOf(k,id),i=L.indexOf(id),nx=L.slice(i+1).find(okFor);
+    return {t,html:`<div class="lvrow"><div><b>${h(k[0].toUpperCase()+k.slice(1))}</b> <span class="dim small">${h(EX[id].n)}, move ${i+1} of ${L.length}</span></div>
+      <div class="row" style="gap:6px;flex:0">${tierTag(t)}</div></div><div class="tbar">${[0,1,2].map(x=>`<i class="${x<=t?'on t'+t:''}"></i>`).join('')}</div>
+      <p class="dim small">${nx?`Next: ${h(EX[nx].n)}, after you hit the top of your target range`:'Top of this ladder: keep adding reps'}</p>`}}).filter(Boolean);
+  const tc=[0,1,2].map(t=>rows.filter(r=>r.t===t).length);
+  const overall=tc[2]>rows.length/2?2:tc[0]>rows.length/2?0:1;
+  return `<div class="card"><div class="row between"><h3>Your levels</h3>${tierTag(rows.length?overall:null)}</div>
+    <p class="dim small">Every area runs Basic, Intermediate, Advanced. Your setup answers set the start; hitting every set moves you up, missing twice eases off.</p>${rows.map(r=>r.html).join('')}</div>`;
+}
 function okFor(id){const a=EX[id].avoid||[];return !a.some(x=>S.profile.injuries.includes(x))}
 function exFor(slot){
   const L=ladder(slot);if(!L)return null;
@@ -265,7 +326,8 @@ const focusName=f=>f.areas.map(a=>AREAS[a].n).join(' + ');
 const extraItem=(id,kind)=>({slot:kind,kind,id,sets:[{reps:30,plan:30,done:false}]});
 function warmCool(items){
   if(S.warm===false)return items;
-  return [...WARM.filter(okFor).map(id=>extraItem(id,'warm')),...items,...COOL.filter(okFor).slice(0,4).map(id=>extraItem(id,'cool'))];
+  const n=S.history.length;
+  return [...rotate(WARM_UP,n,1),...rotate(WARM,n*3,3)].map(id=>extraItem(id,'warm')).concat(items,rotate(COOL,n*4,4).map(id=>extraItem(id,'cool')));
 }
 // mode: mix = focus mixed into the plan, extra = plan plus focus on top, only = just the focus areas.
 function buildSession(dayKey,f=todayFocus()){
@@ -316,8 +378,20 @@ const kcalPerMin=met=>met*3.5*(bodyKg()||70)/200;
 
 // ---------- xp and ranks ----------
 function needFor(lvl){return 100+50*(lvl-1)}
-function levelInfo(){let xp=S.xp,l=1;while(xp>=needFor(l)){xp-=needFor(l);l++}return{l,xp,need:needFor(l)}}
+const MAX_LV=100;  // highest level; XP past it still counts in S.xp
+function levelInfo(){let xp=S.xp,l=1;while(l<MAX_LV&&xp>=needFor(l)){xp-=needFor(l);l++}return l>=MAX_LV?{l,xp:1,need:1,max:true}:{l,xp,need:needFor(l)}}
 function rankOf(l){return RANKS.find(([m])=>l>=m)[1]}
+// Tap the rank badge: every tier, its level range, and where you are in it.
+function showRanks(){const L=levelInfo(),up=RANKS.slice().reverse(),cur=rankOf(L.l);
+  const rows=up.map(([lv,r],i)=>{const top=i<up.length-1?up[i+1][0]-1:MAX_LV,on=r===cur,past=L.l>top;
+    const pct=on?Math.round(100*(L.l-lv+(L.max?1:L.xp/L.need))/(top-lv+1)):past?100:0;
+    return `<div class="rk${on?' on':''}${past?' past':''}"><b style="color:${RANK_COLOR[r]}">${r}</b><div style="flex:1"><div class="row between"><span class="small">Level ${lv}${top>lv?`–${top}`:''}</span>
+      <span class="small ${on?'':'dim'}">${on?`You · Lv ${L.l}`:past?'Cleared':'Locked'}</span></div><div class="bar"><i style="width:${pct}%;background:${RANK_COLOR[r]}"></i></div>
+      ${on&&i<up.length-1?`<p class="dim small">${up[i+1][0]-L.l} level${up[i+1][0]-L.l>1?'s':''} to rank ${up[i+1][1]}</p>`:''}</div></div>`}).reverse().join('');
+  const d=document.createElement('dialog');d.className='ranks';
+  d.innerHTML=`<div class="row between"><h2>Rank tiers</h2><button class="ghost" style="flex:0" id="rkClose">Close</button></div>${rows}`;
+  document.body.append(d);d.showModal();const bye=()=>{d.close();d.remove()};d.querySelector('#rkClose').onclick=bye;d.onclick=e=>{if(e.target===d)bye()};d.oncancel=bye}
+document.addEventListener('click',e=>{if(e.target.closest('#rankBtn'))showRanks()});
 function weekKey(d){const t=new Date(d+'T00:00');t.setDate(t.getDate()-((t.getDay()+6)%7));return ymd(t)}
 function weekStats(){
   const byWeek={};S.history.forEach(h=>{const k=weekKey(h.date);byWeek[k]=(byWeek[k]||0)+1});
@@ -348,7 +422,8 @@ function progress(item){
     S.fails[id]=0;const nt=t+step;
     if(nt<=hi){S.tgts[id]=nt;return null}
     if(e.t==='weight'){S.weight[id]=+(S.weight[id]+(e.inc||2.5)).toFixed(1);S.tgts[id]=lo;return `${e.n}: ${S.weight[id]} kg next time`}
-    if(idx>=0&&idx<L.length-1&&okFor(L[idx+1])){S.level[item.slot]=idx+1;const n=L[idx+1];S.tgts[n]=range(n)[0];return `Level up: ${e.n} becomes ${EX[n].n}`}
+    if(idx>=0&&idx<L.length-1&&okFor(L[idx+1])){S.level[item.slot]=idx+1;const n=L[idx+1];S.tgts[n]=range(n)[0];const t0=tierOf(item.slot,id),t1=tierOf(item.slot,n);
+      S.tierHi=S.tierHi||{};if(t1>t0&&t1>(S.tierHi[item.slot]??0)){S.tierHi[item.slot]=t1;logEvent('tier',`${item.slot[0].toUpperCase()+item.slot.slice(1)} reached ${TIERS[t1]}`)}return `Level up: ${e.n} becomes ${EX[n].n}${t1>t0?`, now ${TIERS[t1]}!`:''}`}
     S.tgts[id]=nt;return null;            // top of the ladder: keep adding reps
   }
   S.fails[id]=(S.fails[id]||0)+1;
@@ -416,9 +491,12 @@ function finishSetup(){
   const keep=S&&S.history?S:{xp:0,history:[],tests:[],weight:{},fails:{},tgts:{},rot:0,voice:true};
   S={...keep,start,target:end.toISOString().slice(0,10),
     profile:{goal:Q.goal,main:Q.main||'whole',extras:Q.extras||[],place:Q.place,days:Q.days,minutes:Q.minutes,injuries:Q.injuries||[],health:Q.health},
-    level:{push:Math.min(Q.push+1,5),legs:Q.legs,core:Q.core,pull:Math.min(Q.push,3),hinge:Math.min(Q.legs,2),cardio:Math.min(Q.core,4)},
+    // start each area at the move your answers point to (by name, so new rungs never shift it)
+    level:Object.fromEntries(Object.entries({push:['incline_pushup','knee_pushup','pushup','decline_pushup','diamond_pushup'][Q.push],
+      legs:['sit_to_stand','squat','split_squat','bulgarian'][Q.legs],core:['dead_bug','plank','side_plank','hollow'][Q.core],
+      pull:['bird_dog','snow_angel','superman','backpack_row','backpack_row'][Q.push],hinge:['glute_bridge','sl_bridge','couch_thrust','couch_thrust'][Q.legs],
+      cardio:['march','step_jack','jumping_jack','squat_thrust'][Q.core]}).map(([k,id])=>[k,Math.max(0,LADDER[k].bw.indexOf(id))])),
     lastTest:S?.lastTest||today()};
-  if(Q.push===0)S.level.push=1;          // can't do one yet: incline push-ups
   S.tests.push({date:today(),push:Q.push,legs:Q.legs,core:Q.core,kind:'setup answers'});
   if(Q.body){if(Q.body.cm)S.height=Q.body.cm;if(Q.body.kg&&Q.body.kg!==bodyKg())logWeight(Q.body.kg)}
   delete S.today;save();home();
@@ -430,8 +508,8 @@ function home(){
   const testDue=daysBetween(S.lastTest,today())>=28;
   const dk=nextDay(),f=todayFocus(),preview=buildSession(dk,f);
   app.innerHTML=`
-  <div class="row between"><div><h1>Level ${L.l}</h1><p class="dim small">${L.xp} / ${L.need} XP to level ${L.l+1}</p></div>
-  <div style="flex:0;text-align:center"><div class="rank" style="color:${RANK_COLOR[rankOf(L.l)]}">${rankOf(L.l)}</div><div class="dim small">rank</div></div></div>
+  <div class="row between"><div><h1>Level ${L.l}</h1><p class="dim small">${L.max?'Max level':`${L.xp} / ${L.need} XP to level ${L.l+1}`}</p></div>
+  <button class="plain" id="rankBtn" style="flex:0;text-align:center" aria-label="See all rank tiers"><div class="rank" style="color:${RANK_COLOR[rankOf(L.l)]}">${rankOf(L.l)}</div><div class="dim small">rank ›</div></button></div>
   ${claimed.map(q=>`<div class="card"><h3>${h(q)}</h3></div>`).join('')}
   <div class="bar"><i style="width:${100*L.xp/L.need}%"></i></div>
   ${S.profile.health==='yes'?`<div class="card note small">You said a doctor limited your exercise or you get chest pain or dizziness. Check with a doctor before hard sessions, and stop if you feel any of that.</div>`:''}
@@ -451,7 +529,7 @@ function home(){
   <p class="dim small">${{mix:'Your plan with these areas mixed in.',extra:'Your full plan, plus extra exercises for these areas.',only:'A workout just for these areas.'}[f.mode]}</p>`:''}</div>
   <div class="card"><p class="dim small">Today's quest</p><h2>${h(preview.title)}</h2>
   ${preview.items.some(it=>it.kind==='warm')?`<p class="dim small">Warm-up · 2 min</p>`:''}
-  ${mainItems(preview).map(it=>`<div class="qi">${FIG.html(it.id,'thumb')}<div>${h(EX[it.id].n)} <span class="dim small">${it.sets.length} × ${EX[it.id].t==='time'?tgt(it.id)+' s':tgt(it.id)+' reps'}${it.cls&&cls()?` · ${h(cls().n)} drill`:''}</span></div></div>`).join('')}
+  ${mainItems(preview).map(it=>`<div class="qi">${FIG.html(it.id,'thumb')}<div>${h(EX[it.id].n)} ${tierTag(tierOf(it.slot,it.id))} <span class="dim small">${it.sets.length} × ${EX[it.id].t==='time'?tgt(it.id)+' s':tgt(it.id)+' reps'}${it.cls&&cls()?` · ${h(cls().n)} drill`:''}</span></div></div>`).join('')}
   ${preview.items.some(it=>it.kind==='cool')?`<p class="dim small">Cool-down stretches · 2 min</p>`:''}
   <p class="dim small">About ${estMin(preview)} minutes, about ${Math.round(estKcal(preview))} kcal. Tap start and follow along.</p>
   <button class="wide" id="go" style="margin-top:8px">Start workout</button></div>
@@ -841,7 +919,7 @@ function missedWeeks(){if(!S.start||!S.profile)return [];const by={},out=[],t=S.
 function laneEvents(){const first=S.history.map(r=>r.date).sort()[0];
   const badges=Object.entries(S.badges||{}).map(([id,date])=>{const b=BADGES.find(x=>x.id===id);return b&&{date,type:'badge',text:b.n}}).filter(Boolean);
   return [...(first?[{date:first,type:'start',text:'First workout'}]:[]),...(S.events||[]),...badges,...breaks()].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
-const LANE_ICON={miss:'✕',start:'★',level:'▲',rank:'◆',badge:'✦',unlock:'◇',class:'⚔',dungeon:'☗',break:'↺'};
+const LANE_ICON={tier:'⬆',miss:'✕',start:'★',level:'▲',rank:'◆',badge:'✦',unlock:'◇',class:'⚔',dungeon:'☗',break:'↺'};
 let laneYear=null;const bad=e=>e.type==='break'||e.type==='miss';
 function laneCard(){const all=laneEvents();if(!all.length)return '';
   const years=[...new Set(all.map(e=>e.date.slice(0,4)))].sort(),y=years.includes(laneYear)?laneYear:years[years.length-1],list=all.filter(e=>e.date.startsWith(y));
@@ -974,6 +1052,7 @@ function progressView(){
   app.innerHTML=`<div class="row between"><h1>Progress</h1><button class="ghost" style="flex:0" id="back">Back</button></div>
   <div class="card stats"><div><b>${H.length}</b><span class="dim small">Workouts</span></div><div><b>${mins}</b><span class="dim small">Minutes</span></div><div><b>${weekStats().streak}</b><span class="dim small">Weeks on target</span></div></div>
   ${kcalLog()}
+  ${levelsCard()}
   ${pathCard()}
   ${laneCard()}
   <div class="card"><h3>Rank tiers</h3><div class="chips">${RANKS.slice().reverse().map(([lv,r])=>`<span class="chip${rankOf(levelInfo().l)===r?' on':''}">${rankTag(r)} <span class="dim small">lv ${lv}</span></span>`).join('')}</div>

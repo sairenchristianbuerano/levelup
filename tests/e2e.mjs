@@ -239,5 +239,27 @@ await ev(`progressView()`); await sleep(300); await ev(`[...document.querySelect
 { const m = await ev(`(()=>{const k={h:S.history,s:S.start,d:S.profile.days};S.profile.days=2;S.start='2026-11-30';S.history=[{date:'2026-12-01',items:[]},{date:'2026-12-08',items:[]},{date:'2026-12-09',items:[]}];
     const r=missedWeeks().map(x=>x.date+' '+x.text).join('|');S.history=k.h;S.start=k.s;S.profile.days=k.d;return r})()`);
   ok(/2026-12-06 Missed weekly target: 1 of 2 days/.test(m) && !/2026-12-13/.test(m) && /2026-12-20 Missed weekly target: 0 of 2/.test(m), 'weeks below target show as missed (dated that Sunday): ' + m.slice(0,120)); }
+// Exercise library: every move has a figure and how-to text; warm-up and cool-down rotate
+ok((await ev(`Object.keys(EX).filter(id=>!FIG.has(id)).join()`)) === '' && (await ev(`Object.keys(EX).length`)) >= 90, 'every exercise (90+) has a drawn figure');
+ok((await ev(`Object.values(EX).every(e=>e.c&&e.c.length>30)`)), 'every exercise has how-to steps');
+{ const w = JSON.parse(await ev(`(()=>{const keep=S.history;const a=warmCool([]).map(i=>i.id);S.history=[...keep,{date:'2026-01-01',items:[]}];const b=warmCool([]).map(i=>i.id);S.history=keep;return JSON.stringify({a,b})})()`));
+  ok(w.a.length === 8 && w.a.join() !== w.b.join() && ['march','step_jack','butt_kicks'].includes(w.a[0]), 'warm-up (4) and cool-down (4) rotate each workout, starting with a heart-rate move: ' + w.a.join(',')); }
+ok((await ev(`(()=>{const k=S.profile.injuries;S.profile.injuries=['knees'];const r=warmCool([]).map(i=>i.id);S.profile.injuries=k;return r.every(id=>!(EX[id].avoid||[]).includes('knees'))})()`)), 'warm-up and cool-down skip moves your injuries rule out');
+// Basic -> Intermediate -> Advanced
+{ const r = JSON.parse(await ev(`JSON.stringify({a:tierOf('push','wall_pushup'),b:tierOf('push','pushup'),c:tierOf('push','diamond_pushup'),d:tierOf('legs','jump_squat'),e:tierOf('cardio','march')})`));
+  ok(r.a === 0 && r.b === 1 && r.c === 2 && r.d === 2 && r.e === 0, 'tiers run Basic, Intermediate, Advanced along each ladder'); }
+ok((await ev(`(()=>{const keep=JSON.stringify(S),q=Q;Q={...S.profile,injuries:[],push:3,legs:2,core:1};finishSetup();const r=[EX[exFor('push')].n,EX[exFor('legs')].n,EX[exFor('pull')].n].join();S=JSON.parse(keep);Q=q;save();home();return r})()`)) === 'Decline push-up,Split squat,Backpack row', 'setup answers place each area by move name (16-30 push-ups -> decline, 26-50 squats -> split squat)');
+ok((await ev(`(()=>{const sv=JSON.stringify(S.level),st=JSON.stringify(S.tgts),ev=(S.events||[]).length,th=S.tierHi;S.tierHi={};S.level.push=1;const id='incline_pushup';S.tgts[id]=range(id)[1];
+  const n=progress({id,slot:'push',sets:[1,2,3].map(()=>({done:true,reps:99}))});const lg=(S.events||[]).slice(ev).some(e=>e.type==='tier');S.level=JSON.parse(sv);S.tgts=JSON.parse(st);S.events=(S.events||[]).slice(0,ev);S.tierHi=th;save();return /now Intermediate!/.test(n)&&lg})()`)), 'moving into a new tier says so and lands in the memory lane');
+await click('Progress'); await sleep(300);
+ok(/Your levels/.test(await ev('document.body.innerText')) && (await ev(`document.querySelectorAll('.lvrow').length`)) >= 3, 'Progress shows Your levels with a tier per area');
+await ev(`document.querySelector('.lvrow').closest('.card').scrollIntoView()`); await snap('levels'); await click('Back'); await sleep(200);
+ok((await ev(`(()=>{const x=S.xp;S.xp=1e9;const L=levelInfo();S.xp=x;return L.l===100&&L.max&&rankOf(L.l)==='SSS'})()`)), 'level stops at 100 (max level)');
+ok((await ev(`(()=>{const x=S.xp;S.xp=0;for(let l=1;l<99;l++)S.xp+=needFor(l);const a=levelInfo().l;S.xp=x;return a})()`)) === 99, 'level 99 still reachable normally');
+await ev(`document.querySelector('#rankBtn').click()`); await sleep(300);
+{ const r = JSON.parse(await ev(`JSON.stringify({n:document.querySelectorAll('dialog.ranks .rk').length,on:document.querySelector('dialog.ranks .rk.on b')?.textContent,me:rankOf(levelInfo().l)})`));
+  ok(r.n === 8 && r.on === r.me, 'tapping the rank shows all 8 tiers with yours highlighted'); }
+await snap('ranks'); await ev(`document.querySelector('#rkClose').click()`); await sleep(200);
+ok((await ev(`!document.querySelector('dialog.ranks')`)), 'rank panel closes');
 ok(errors.length === 0, 'no JS errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 ws.close(); process.exit(0);
