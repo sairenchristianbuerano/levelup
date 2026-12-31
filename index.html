@@ -328,9 +328,10 @@ function nextDay(){const r=rotation();return r[S.rot%r.length]}
 // Today's focus: your main focus every day, plus one of your extra areas in turn. Changing it on Home lasts for today.
 // Areas open with rank: your main focus first, one more area per rank, every area at rank A.
 const AREA_ORDER=['abs','legs','chest','back','cardio','glutes','shoulders','triceps','biceps'];
-// Areas open with rank: your main focus plus a first free pick at E; one more pick each rank up to A; every area at rank A.
-const baseAreas=()=>{const m=MAIN[S.profile.main]?.a||[];return m.length?m:[AREA_ORDER[0]]};
-function openAreas(){if(rankIdx()>=RANK_ORDER.indexOf('A'))return Object.keys(AREAS);return [...new Set([...baseAreas(),...(S.areaPicks||[])])]}
+// Areas open with rank: exactly one at E (your pick; your main focus's first area until you choose), one more pick each rank up to A, every area at rank A.
+const defaultArea=()=>(MAIN[S.profile.main]?.a||[])[0]||AREA_ORDER[0];
+const baseAreas=()=>(S.areaPicks||[]).length?[]:[defaultArea()];
+function openAreas(){if(rankIdx()>=RANK_ORDER.indexOf('A'))return Object.keys(AREAS);const pk=S.areaPicks||[];return pk.length?[...pk]:[defaultArea()]}
 const areaPicksLeft=()=>rankIdx()>=RANK_ORDER.indexOf('A')?0:Math.max(0,rankIdx()+1-(S.areaPicks||[]).length);
 // The rank an area opened at: main focus E, pick n at rank n (E, D, C...), the rest at A. Locked: the rank of your next pick.
 function areaTag(a){const pk=S.areaPicks||[];if(baseAreas().includes(a))return 'E';const i=pk.indexOf(a);if(i>=0)return RANK_ORDER[Math.min(i,RANK_ORDER.indexOf('A'))];
@@ -348,7 +349,7 @@ function fullWeeks(){const by={};normalH().forEach(r=>(by[weekKey(r.date)]=by[we
 function todayFocus(){
   if(S.today&&S.today.date===today())return S.today;
   const p=S.profile,open=openAreas(),ex=(p.extras||[]).filter(a=>!(MAIN[p.main]?.a||[]).includes(a)&&open.includes(a));
-  const areas=[...(MAIN[p.main]?.a||[])];if(ex.length)areas.push(ex[(unl('mix')?S.rot:S.history.length)%ex.length]);
+  let areas=(MAIN[p.main]?.a||[]).filter(a=>open.includes(a));if(!areas.length&&open.length<Object.keys(AREAS).length)areas=[open[(S.history.length)%open.length]];if(ex.length)areas.push(ex[(unl('mix')?S.rot:S.history.length)%ex.length]);
   if(allAreasRank()){const done=weekAreas(),todo=Object.keys(AREAS).filter(a=>!done.includes(a)&&!areas.includes(a));areas.push(...todo.slice(0,2));return {date:today(),areas,mode:'extra'}}
   return {date:today(),areas,mode:unl('mix')||!areas.length?'mix':'only'};
 }
@@ -630,8 +631,8 @@ function home(){
   ${testDue?`<div class="card"><h2>Test day</h2><p class="dim">Four weeks since your last test. Max reps and a plank hold, worth 200 XP, plus 50 for each record you beat.</p><button class="wide" id="test">Start test</button></div>`:''}
   ${!bodyKg()?`<div class="card note small"><h3>Add your weight</h3><p class="dim">Calorie counts use 70 kg until you add yours (Progress, Body).</p></div>`:''}
   <div class="card"><div class="row between"><h3>Today's focus</h3><span class="dim small">${f.areas.length?'':'balanced plan'}</span></div>
-  <div class="chips">${(o=>Object.entries(AREAS).map(([k,v])=>o.includes(k)?`<button class="chip${f.areas.includes(k)?' on':''}" data-area="${k}">${v.n} ${tagHtml(k)}</button>`:(areaPicksLeft()?`<button class="chip pick" data-pick="${k}">+ ${v.n} ${tagHtml(k)}</button>`:`<span class="chip locked">${v.n} ${tagHtml(k)}</span>`)).join(''))(openAreas())}</div>
-  ${areaPicksLeft()?`<p class="small" style="color:var(--accent)">${(S.areaPicks||[]).length?'Rank up! ':''}Pick ${!(S.areaPicks||[]).length&&areaPicksLeft()===1?'your first area':areaPicksLeft()>1?areaPicksLeft()+' new areas':'a new area'} to unlock: tap one with +.</p>`:openAreas().length<Object.keys(AREAS).length?`<p class="dim small">Each rank up lets you pick one more area; all of them open at rank A.</p>`:''}
+  <div class="chips">${(o=>Object.entries(AREAS).map(([k,v])=>o.includes(k)&&(S.areaPicks||[]).length?`<button class="chip${f.areas.includes(k)?' on':''}" data-area="${k}">${v.n} ${tagHtml(k)}</button>`:!(S.areaPicks||[]).length?`<button class="chip pick${k===defaultArea()?' on':''}" data-pick="${k}">${k===defaultArea()?'★':'+'} ${v.n} ${tagHtml(k)}</button>`:(areaPicksLeft()?`<button class="chip pick" data-pick="${k}">+ ${v.n} ${tagHtml(k)}</button>`:`<span class="chip locked">${v.n} ${tagHtml(k)}</span>`)).join(''))(openAreas())}</div>
+  ${areaPicksLeft()?`<p class="small" style="color:var(--accent)">${!(S.areaPicks||[]).length&&areaPicksLeft()===1?`Rank E: choose your one area. Tap ★ to keep ${AREAS[defaultArea()].n} (recommended) or + for another.`:`${(S.areaPicks||[]).length?'Rank up! ':''}Pick ${areaPicksLeft()>1?areaPicksLeft()+' new areas':'a new area'} to unlock: tap one with +.`}</p>`:openAreas().length<Object.keys(AREAS).length?`<p class="dim small">Each rank up lets you pick one more area; all of them open at rank A.</p>`:''}
   ${allAreasRank()?(w=>`<p class="small" style="color:${w.length===Object.keys(AREAS).length?'var(--good)':'var(--warn)'}">Areas this week: ${w.length} of ${Object.keys(AREAS).length}${w.length<Object.keys(AREAS).length?` · still to train: ${Object.keys(AREAS).filter(a=>!w.includes(a)).map(a=>AREAS[a].n).join(', ')}`:' · all trained'}</p>`)(weekAreas()):''}
   ${f.areas.length&&!unl('mix')?`<p class="dim small">A workout just for these areas. Full-body days unlock as you progress.</p>`:''}
   ${f.areas.length&&unl('mix')?`<div class="seg">${[['mix','Mixed in'],['extra','On top'],['only','Only these']].map(([k,l])=>`<button class="${f.mode===k?'':'ghost'}" data-mode="${k}">${l}</button>`).join('')}</div>

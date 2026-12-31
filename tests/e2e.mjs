@@ -34,9 +34,11 @@ const home = await ev(`document.body.innerText`);
 ok(/Level 1/.test(home) && /Start workout/.test(home), 'home shows Level 1 and the quest');
 ok(/Crunch/.test(home) && !/Sit-to-stand/.test(home) && !/Incline push-up/.test(home) && /Full-body days unlock/.test(home) && !(await ev(`!!document.querySelector('[data-mode]')`)), 'new user: main focus only (no Legs yet), focus-only workout; Mixed in / On top locked');
 ok(!/Jumping jack|Split squat|Burpee|High knees/.test(home), 'knee-unsafe exercises left out');
-ok(/Crunch/.test(home) && /Fast march/.test(home), 'belly-fat focus mixes abs and cardio into the quest');
-ok((await ev(`document.querySelectorAll('svg.thumb[data-fig]').length`)) >= 4, 'quest shows an animated figure per exercise');
-ok((await ev(`['abs','cardio'].every(a=>document.querySelector('[data-area='+a+']').classList.contains('on'))&&!document.querySelector('[data-area=legs]')&&document.querySelectorAll('[data-pick]').length===7&&/E/.test(document.querySelector('[data-area=abs] .atag').textContent)`)), "today's focus: rank E opens the main focus (tagged E) plus a first free pick");
+ok(/Crunch/.test(home) && !/Fast march/.test(home), 'rank E: one area only (Abs, the first of the belly-fat focus) until the first pick');
+ok((await ev(`document.querySelectorAll('svg.thumb[data-fig]').length`)) >= 2, 'quest shows an animated figure per exercise');
+ok((await ev(`openAreas().join()==='abs'&&areaPicksLeft()===1&&document.querySelectorAll('[data-pick]').length===9&&document.querySelector('[data-pick=abs]').classList.contains('on')`)), "today's focus: rank E has exactly one area; all 9 are offered as your first pick, Abs recommended");
+await ev(`document.querySelector('[data-pick=abs]').click()`); await sleep(200);
+ok((await ev(`openAreas().join()==='abs'&&areaPicksLeft()===0&&!document.querySelector('[data-pick]')&&!!document.querySelector('[data-area=abs]')`)), 'after the first pick: still one area at E, no more picks until rank D');
 ok(/about \d+ kcal/.test(home) && /Warm-up/.test(home) && /Cool-down/.test(home), 'quest shows calories, warm-up and cool-down');
 ok(/Main quest · Chapter 1/.test(home) && /Awakening/.test(home), 'main questline starts at chapter 1');
 // Unlock path: a beginner starts with the basics; side quests, bonus rounds, augments and dungeons open in order.
@@ -109,7 +111,7 @@ ok(/This week: \d+ kcal/.test(await ev(`document.body.innerText`)), 'home shows 
 // Focus only: a workout just for the chosen areas.
 await click('Only these'); await sleep(200);
 const fo = await ev(`document.body.innerText`);
-ok(/Abs \+ Cardio/.test(fo) && /Crunch/.test(fo) && !/Incline push-up/.test(fo), '"Only these" builds a focus-only workout');
+ok(/Abs/.test(fo) && /Crunch/.test(fo) && !/Incline push-up/.test(fo), '"Only these" builds a focus-only workout');
 await click('Mixed in'); await sleep(200);
 // Three weeks on target: the app offers more days or time.
 await ev(`(()=>{const s=JSON.parse(localStorage.getItem('levelup.v1'));const d=new Date();for(let w=1;w<=3;w++)for(let k=0;k<3;k++){const x=new Date(d);x.setDate(x.getDate()-7*w-k+((x.getDay()+6)%7?0:0));s.history.push({date:x.toISOString().slice(0,10),day:'full',items:[],xp:0,minutes:30,kcal:150})}localStorage.setItem('levelup.v1',JSON.stringify(s));location.reload()})()`); await sleep(1200);
@@ -322,12 +324,12 @@ await ev(`$('#quit').click()`); await sleep(300); await ev(`delete S.draft;save(
 ok((await ev(`!$('#tabs').hidden`)), 'tabs come back after leaving the workout');
 { const r = JSON.parse(await ev(`(()=>{const x=S.xp,tr=S.trials,ao=S.areasOpen;const at=l=>{S.trials=Object.keys(TRIALS);S.xp=0;for(let i=1;i<l;i++)S.xp+=needFor(i);return openAreas()};
     const e=at(1),d=at(5),b=at(25),a=at(35);S.xp=x;S.trials=tr;S.areasOpen=ao;save();home();return JSON.stringify({e,d,b,a,n:Object.keys(AREAS).length})})()`));
-  ok(r.e.join() === 'abs,cardio' && r.d.join() === 'abs,cardio' && r.a.length === r.n, 'areas: main focus at E, nothing opens by itself, all at rank A'); }
+  ok(r.e.length === 1 && r.d.length === r.e.length && r.a.length === r.n, 'areas: one at E, nothing opens by itself, all at rank A'); }
 { const r = JSON.parse(await ev(`(()=>{const x=S.xp,tr=S.trials,ap=S.areaPicks,ao=S.areasOpen,td=S.today;S.areaPicks=[];S.trials=Object.keys(TRIALS);S.xp=0;for(let i=1;i<15;i++)S.xp+=needFor(i);
     home();const left=areaPicksLeft(),pickBtns=document.querySelectorAll('[data-pick]').length;document.querySelector('[data-pick=biceps]').click();
     const open=openAreas(),after=areaPicksLeft(),chip=!!document.querySelector('[data-area=biceps]');S.xp=x;S.trials=tr;S.areaPicks=ap;S.areasOpen=ao;S.today=td;save();home();
     return JSON.stringify({left,pickBtns,open,after,chip})})()`));
-  ok(r.left === 3 && r.pickBtns === 7 && r.open.includes('biceps') && r.after === 2 && r.chip, 'rank C: 3 free picks (E, D, C); you choose any area (picked Biceps)'); }
+  ok(r.left === 3 && r.pickBtns === 9 && r.open.join() === 'biceps' && r.after === 2 && r.chip, 'rank C with no picks yet: 3 free picks (E, D, C); you choose any area (picked Biceps)'); }
 { const r = JSON.parse(await ev(`(()=>{const ap=S.areaPicks,ev=(S.events||[]).length;S.areaPicks=['glutes'];const tag=areaTag('glutes');home();document.querySelector('[data-pick]')?.click();const log=(S.events||[]).slice(ev).some(e=>/Unlocked the .* area \\(rank/.test(e.text));
     progressView();const card=/Your areas/.test(document.body.innerText);S.areaPicks=ap;S.events=(S.events||[]).slice(0,ev);save();home();return JSON.stringify({tag,log,card})})()`));
   ok(r.tag === 'E' && r.log && r.card, 'area picks are tagged with their rank, logged to the memory lane, and listed in Progress'); }
