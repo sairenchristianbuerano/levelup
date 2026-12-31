@@ -32,14 +32,27 @@ await ev(`document.getElementById('n_kg').value='82';document.getElementById('n_
 await sleep(300); await snap('home');
 const home = await ev(`document.body.innerText`);
 ok(/Level 1/.test(home) && /Start workout/.test(home), 'home shows Level 1 and the quest');
-ok(/Incline push-up/.test(home) && /Sit-to-stand/.test(home), 'beginner gets incline push-ups and sit-to-stand');
+ok(/Sit-to-stand/.test(home) && !/Incline push-up/.test(home) && /Full-body days unlock/.test(home) && !(await ev(`!!document.querySelector('[data-mode]')`)), 'new user: focus-only workout by default; Mixed in / On top locked');
 ok(!/Jumping jack|Split squat|Burpee|High knees/.test(home), 'knee-unsafe exercises left out');
 ok(/Crunch/.test(home) && /Fast march/.test(home), 'belly-fat focus mixes abs and cardio into the quest');
 ok((await ev(`document.querySelectorAll('svg.thumb[data-fig]').length`)) >= 4, 'quest shows an animated figure per exercise');
 ok((await ev(`['abs','cardio','legs'].every(a=>document.querySelector('[data-area='+a+']').classList.contains('on'))`)), "today's focus: main focus plus the extra area");
 ok(/about \d+ kcal/.test(home) && /Warm-up/.test(home) && /Cool-down/.test(home), 'quest shows calories, warm-up and cool-down');
 ok(/Main quest · Chapter 1/.test(home) && /Awakening/.test(home), 'main questline starts at chapter 1');
-ok((await ev(`document.querySelectorAll('.side').length`)) === 3 && /Burn \d+ kcal this week/.test(home), 'three side quests this week (belly focus always has a calorie quest)');
+// Unlock path: a beginner starts with the basics; side quests, bonus rounds, augments and dungeons open in order.
+ok((await ev(`document.querySelectorAll('.side').length`)) === 0 && !(await ev(`!!document.querySelector('[data-aug]')`)) && (await click('Dungeons')) !== 'ok', 'new user: no side quests, augments or dungeons yet');
+ok(/Next unlock/.test(home) && /Side quests/.test(home) && /0 \/ 3/.test(home), 'home shows the next unlock with progress (0 / 3 workouts)');
+{ const r = JSON.parse(await ev(`(()=>{const keep=S.history;const mk=d=>({date:d,day:'A',items:[{id:'incline_pushup',slot:'push',sets:[{reps:9,plan:10,done:true}]}]});
+    S.history=[mk('2026-12-01'),mk('2026-12-01')];const a=ready(UNLOCKS[0]);S.history.push(mk('2026-12-02'));const b=ready(UNLOCKS[0]),c=ready(UNLOCKS[1]);
+    S.history=keep;return JSON.stringify({a,b,c})})()`));
+  ok(!r.a && r.b && !r.c, 'evaluator: side quests need 3 workouts on 2+ days; the next unlock needs more (and 75% of sets hit)'); }
+await ev(`(()=>{const mk=d=>({date:d,day:'A',items:[{id:'incline_pushup',slot:'push',sets:[{reps:10,plan:10,done:true}]}]});window._keep=S.history;S.history=[mk('2026-12-01'),mk('2026-12-02'),mk('2026-12-03')];home()})()`);
+ok(/Recommended for you/.test(await ev(`document.body.innerText`)) && (await click('Unlock side quests')) === 'ok', 'when ready, it recommends the unlock');
+await sleep(200);
+ok((await ev(`JSON.parse(localStorage.getItem('levelup.v1')).unlocked.join()`)) === 'side' && (await ev(`document.querySelectorAll('.side').length`)) === 3 && /Next unlock/.test(await ev(`document.body.innerText`)) && /Full-body days/.test(await ev(`document.body.innerText`)), 'unlocking shows side quests; full-body days are next');
+await ev(`(()=>{S.history=window._keep;S.xp=0;S.chapter=0;S.badges={};S.unlocked=UNLOCKS.map(u=>u.id);delete S.side;save();home()})()`); await sleep(200);
+const home2 = await ev(`document.body.innerText`);
+ok((await ev(`document.querySelectorAll('.side').length`)) === 3 && /Burn \d+ kcal this week/.test(home2), 'three side quests this week (belly focus always has a calorie quest)');
 ok((await ev(`rankOf(1)==='E'&&rankOf(10)==='C'&&rankOf(50)==='SSS'`)), 'rank tiers E to SSS');
 const augPick = await ev(`(()=>{const b=document.querySelector('[data-aug]');const k=b.dataset.aug;b.click();return k})()`); await sleep(200);
 ok((await ev(`JSON.parse(localStorage.getItem('levelup.v1')).aug.id`)) === augPick && /Augment active/.test(await ev(`document.body.innerText`)), 'picking an augment card activates it: ' + augPick);
@@ -180,11 +193,51 @@ ok(/Set 2 of|Rest/.test(await ev(`document.body.innerText`)), 'reload mid-workou
   ok(o.used === null || o.used === o.now, 'a workout uses that exercise\'s own rest');
   ok(o.dgRest, 'dungeon rests stay 20 s whatever you set');
   const q = JSON.parse(await ev(`(()=>{const id=restIds()[0];setRest(id,60);S.restNo={};
-    const mk=()=>({date:today(),day:'A',items:[{id,slot:'push',sets:[{reps:10,plan:10,done:true}]}]});
+    const mk=()=>({date:today(),day:nextDay(),items:[{id,slot:'push',sets:[{reps:10,plan:10,done:true}]}]});
     S.history.push(mk(),mk());const a=suggestRest();S.restNo={[id]:today()};const b=suggestRest();
     return JSON.stringify({a,b})})()`));
   ok(q.a && q.a.from === 60 && q.a.to === 45, 'after 2 workouts with every set hit, it asks to cut rest 60 -> 45 s');
   ok(q.b === null, 'saying No keeps it quiet about that exercise for a week');
 }
+// Classes: 6 basic, jobs are weapons in order, points + training days self-upgrade, two finished open a combined class
+await ev(`home()`); await sleep(200);
+await ev(`document.querySelector('[data-cls]').scrollIntoView({block:'start'})`); await sleep(150); await snap('picker');
+ok(/Choose your class/.test(await ev(`document.body.innerText`)) && (await ev(`document.querySelectorAll('[data-cls]').length`)) === 6 && (await ev(`document.querySelectorAll('[data-cls] svg').length`)) >= 30, 'class choice: 6 basic classes with class and weapon icons');
+await ev(`document.querySelector('[data-cls=knight]').click()`); await sleep(200); await ev(`document.querySelector('.wpn').scrollIntoView({block:'start'})`); await sleep(150); await snap('class');
+{ const c = JSON.parse(await ev(`(()=>{const s=buildSession(nextDay(),todayFocus());return JSON.stringify({id:S.cls.id,drill:s.items.filter(i=>i.cls).length,rest:restOf('__none__'),txt:document.body.innerText})})()`));
+  ok(c.id === 'knight' && /Sword & Shield/.test(c.txt) && /Job 1 of 4/.test(c.txt) && /Training days/.test(c.txt) && /brace your core/.test(c.txt), 'Knight job 1 is Sword & Shield: points, training days and tempo shown');
+  ok(c.drill === 1 && c.rest === 65, 'the weapon adds a drill and sets the default rest (60 s x 1.1 = 65 s)'); }
+await ev(`S.cp={knight:{job:0,pts:39,days:[]}};save();home()`); await sleep(200);
+await click('Start workout'); await sleep(200);
+await ev(`(async()=>{window.SPEED=400;for(let k=0;k<80&&!document.getElementById('done');k++)await new Promise(r=>setTimeout(r,60))})()`);
+ok(/Sword & Shield tempo/.test(await ev(`document.body.innerText`)), 'rep screen shows the weapon tempo');
+await run();
+ok(!/Job up/.test(await ev(`document.body.innerText`)) && (await ev(`S.cp.knight.job`)) === 0 && (await ev(`S.cp.knight.pts`)) >= 40, 'enough points but too few training days: no upgrade yet');
+await click('Done'); await sleep(200);
+await ev(`S.cp.knight.days=['2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05'];save();home()`); await sleep(200);
+await click('Start workout'); await sleep(200); await run();
+ok(/Job up: Knight job 2, Longsword!/.test(await ev(`document.body.innerText`)) && (await ev(`S.cp.knight.job`)) === 1, 'points + training days: the job upgrades itself to Longsword');
+await click('Done'); await sleep(200);
+await ev(`S.clsDone=['monk'];S.cp.knight={job:3,pts:999,days:Array.from({length:20},(_,i)=>'2026-11-'+String(i+1).padStart(2,'0'))};save();home()`); await sleep(200);
+await click('Start workout'); await sleep(200); await run();
+{ const f = await ev(`document.body.innerText`);
+  ok(/Class finished: Knight!/.test(f) && /Combined classes unlocked!/.test(f), 'finishing job 4 finishes the class; two finished classes open combined classes'); }
+await click('Done'); await sleep(200);
+{ const t3 = await ev(`document.body.innerText`);
+  ok(/Choose your next class/.test(t3) && /Combined classes/.test(t3) && (await ev(`!!document.querySelector('[data-cls="knight+monk"]')`)) && (await ev(`document.querySelector('[data-cls=knight]').disabled`)), 'Paladin (Knight + Monk) offered; Knight shows finished'); }
+await ev(`document.querySelector('[data-cls="knight+monk"]').click()`); await sleep(200);
+{ const p = JSON.parse(await ev(`(()=>{const s=buildSession(nextDay(),todayFocus());return JSON.stringify({id:S.cls.id,drill:s.items.filter(i=>i.cls).length,change:!!document.getElementById('clschange'),txt:document.body.innerText})})()`));
+  ok(p.id === 'knight+monk' && /Paladin/.test(p.txt) && /Sword & Shield \+ Open Palm/.test(p.txt) && /Locked in/.test(p.txt) && !p.change && p.drill >= 2, 'Paladin: combined weapons, 2+ drills, locked in (no Change)'); }
+// Memory lane and calendar marks
+await ev(`progressView()`); await sleep(300); await ev(`[...document.querySelectorAll('h3')].find(x=>x.textContent==='Memory lane').scrollIntoView({block:'start'})`); await sleep(150); await snap('lane');
+{ const lt = await ev(`document.body.innerText`);
+  ok(/Memory lane/.test(lt) && /First workout/.test(lt) && /Unlocked Side quests/.test(lt) && /First quest/.test(lt), 'memory lane lists first workout, unlocks and achievements with dates');
+  ok(/Chose the Knight class/.test(lt) && /Reached Longsword \(Knight\)/.test(lt) && /Finished the Knight class/.test(lt) && /Chose the Paladin class/.test(lt), 'memory lane records class picked, job reached and mastery');
+  ok((await ev(`document.querySelectorAll('.cal .ev').length`)) >= 1 && (await ev(`[...document.querySelectorAll('.cal .ev')].some(x=>/Chose the Knight class/.test(x.title))`)), 'calendar marks the day with its milestones'); }
+{ const b = await ev(`(()=>{const keep=S.history;S.history=[{date:'2026-11-01',items:[]},{date:'2026-11-12',items:[]}];const r=breaks().map(x=>x.text).join('|');S.history=keep;return r})()`);
+  ok(/Back after 10 days off/.test(b), 'breaks of 7+ days show as a comeback in the lane: ' + b); }
+{ const m = await ev(`(()=>{const k={h:S.history,s:S.start,d:S.profile.days};S.profile.days=2;S.start='2026-11-30';S.history=[{date:'2026-12-01',items:[]},{date:'2026-12-08',items:[]},{date:'2026-12-09',items:[]}];
+    const r=missedWeeks().map(x=>x.date+' '+x.text).join('|');S.history=k.h;S.start=k.s;S.profile.days=k.d;return r})()`);
+  ok(/2026-12-06 Missed weekly target: 1 of 2 days/.test(m) && !/2026-12-13/.test(m) && /2026-12-20 Missed weekly target: 0 of 2/.test(m), 'weeks below target show as missed (dated that Sunday): ' + m.slice(0,120)); }
 ok(errors.length === 0, 'no JS errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 ws.close(); process.exit(0);

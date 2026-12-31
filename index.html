@@ -75,7 +75,8 @@ input[type=number],input[type=text],input[type=time],select{border-radius:0!impo
   clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
 .big,.stats b{font-variant-numeric:tabular-nums;font-weight:600}
 .thumb{border-radius:0;background:var(--field)}
-.cal span{border-radius:0}.cal .hit{color:var(--ink)}
+.cal span{border-radius:0;position:relative}.cal .ev::after,.cal .brk::after{content:'';position:absolute;left:50%;bottom:2px;width:5px;height:5px;margin-left:-2.5px;background:var(--warn)}.cal .brk::after{background:var(--bad)}
+.lane{display:grid;grid-template-columns:58px 18px 1fr;gap:6px;align-items:baseline;margin-top:8px}.lane .ld{color:var(--dim);font-size:13px}.lane .lm{margin-top:14px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}.cal .hit{color:var(--ink)}
 .xpgain{font-size:40px;font-weight:700;line-height:1;color:var(--accent)}
 .note{border-left:0;box-shadow:inset 3px 0 var(--warn)}
 .dg{display:flex;align-items:center;gap:10px}.dg h3{flex:1;margin:0}.dg b{font-weight:800}
@@ -85,6 +86,8 @@ input[type=number],input[type=text],input[type=time],select{border-radius:0!impo
 .lbl{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 .mon h2{margin:2px 0 6px;color:var(--bad)}.hp>i{background:repeating-linear-gradient(90deg,var(--bad) 0 10px,transparent 10px 12px)!important;width:100%}
 .rrow{display:flex;align-items:center;gap:8px;margin:6px 0}.rrow span{flex:1}.rrow button{flex:0;padding:6px 14px}.rrow b{min-width:52px;text-align:center}
+.ico{display:inline-flex;gap:2px;vertical-align:-3px;color:var(--accent)}.wpn{display:inline-flex;gap:2px;padding:10px;background:var(--field);color:var(--accent);clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+.jobpath{display:flex;gap:6px;margin-top:10px}.jobpath span{display:inline-flex;gap:1px;padding:6px 8px;background:var(--field);color:var(--dim)}.jobpath .done{color:var(--good)}.jobpath .cur{color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
 </style>
 <script src="figures.js"></script>
 </head>
@@ -253,8 +256,8 @@ function nextDay(){const r=rotation();return r[S.rot%r.length]}
 function todayFocus(){
   if(S.today&&S.today.date===today())return S.today;
   const p=S.profile,ex=(p.extras||[]).filter(a=>!(MAIN[p.main]?.a||[]).includes(a));
-  const areas=[...(MAIN[p.main]?.a||[])];if(ex.length)areas.push(ex[S.rot%ex.length]);
-  return {date:today(),areas,mode:'mix'};
+  const areas=[...(MAIN[p.main]?.a||[])];if(ex.length)areas.push(ex[(unl('mix')?S.rot:S.history.length)%ex.length]);
+  return {date:today(),areas,mode:unl('mix')||!areas.length?'mix':'only'};
 }
 // First slot of every area, then their second slots, so a short list still touches each area.
 function focusSlots(areas){const L=areas.map(a=>AREAS[a].s),out=[];for(let i=0;i<2;i++)L.forEach(s=>{if(s[i]&&!out.includes(s[i])&&exFor(s[i]))out.push(s[i])});return out}
@@ -277,6 +280,7 @@ function buildSession(dayKey,f=todayFocus()){
   const seen=new Set(),sets=setsFor()+(f.mode==='only'&&slots.length<3?1:0);
   const items=slots.map(slot=>({slot,id:exFor(slot)})).filter(x=>!seen.has(x.id)&&seen.add(x.id)).map(({slot,id})=>({slot,id,
     sets:Array.from({length:sets},()=>({reps:tgt(id),plan:tgt(id),kg:S.weight[id]??'',done:false}))}));
+  addClassDrill(items,seen);
   applyAug(items,f);
   const title=fs.length?(f.mode==='only'?focusName(f):`${day.n} + ${focusName(f)}`):day.n;
   return {day:dayKey,title,mode:fs.length?f.mode:'plan',date:today(),items:warmCool(items)};
@@ -284,7 +288,7 @@ function buildSession(dayKey,f=todayFocus()){
 const mainItems=s=>s.items.filter(it=>!it.kind);
 // Rest after each set: your goal's default unless you set one for that exercise (Settings, Rest times).
 // Dungeons ignore this and always rest 20 s.
-const REST_MIN=10,REST_MAX=180,restOf=id=>(S.restEx||{})[id]??GOALS[S.profile.goal].rest;
+const REST_MIN=10,REST_MAX=180,restOf=id=>(S.restEx||{})[id]??Math.round(GOALS[S.profile.goal].rest*(cls()?.rest||1)/5)*5;
 function setRest(id,sec){S.restEx={...(S.restEx||{}),[id]:Math.max(REST_MIN,Math.min(REST_MAX,sec))};save()}
 function restIds(){const ids=new Set(mainItems(buildSession(nextDay(),todayFocus())).map(i=>i.id));
   S.history.slice(-12).forEach(r=>{if(r.day!=='dungeon')mainItems(r).forEach(i=>ids.add(i.id))});return [...ids].filter(id=>EX[id])}
@@ -442,19 +446,25 @@ function home(){
   ${!bodyKg()?`<div class="card note small"><h3>Add your weight</h3><p class="dim">Calorie counts use 70 kg until you add yours (Progress, Body).</p></div>`:''}
   <div class="card"><div class="row between"><h3>Today's focus</h3><span class="dim small">${f.areas.length?'':'balanced plan'}</span></div>
   <div class="chips">${Object.entries(AREAS).map(([k,v])=>`<button class="chip${f.areas.includes(k)?' on':''}" data-area="${k}">${v.n}</button>`).join('')}</div>
-  ${f.areas.length?`<div class="seg">${[['mix','Mixed in'],['extra','On top'],['only','Only these']].map(([k,l])=>`<button class="${f.mode===k?'':'ghost'}" data-mode="${k}">${l}</button>`).join('')}</div>
+  ${f.areas.length&&!unl('mix')?`<p class="dim small">A workout just for these areas. Full-body days unlock as you progress.</p>`:''}
+  ${f.areas.length&&unl('mix')?`<div class="seg">${[['mix','Mixed in'],['extra','On top'],['only','Only these']].map(([k,l])=>`<button class="${f.mode===k?'':'ghost'}" data-mode="${k}">${l}</button>`).join('')}</div>
   <p class="dim small">${{mix:'Your plan with these areas mixed in.',extra:'Your full plan, plus extra exercises for these areas.',only:'A workout just for these areas.'}[f.mode]}</p>`:''}</div>
   <div class="card"><p class="dim small">Today's quest</p><h2>${h(preview.title)}</h2>
   ${preview.items.some(it=>it.kind==='warm')?`<p class="dim small">Warm-up · 2 min</p>`:''}
-  ${mainItems(preview).map(it=>`<div class="qi">${FIG.html(it.id,'thumb')}<div>${h(EX[it.id].n)} <span class="dim small">${it.sets.length} × ${EX[it.id].t==='time'?tgt(it.id)+' s':tgt(it.id)+' reps'}</span></div></div>`).join('')}
+  ${mainItems(preview).map(it=>`<div class="qi">${FIG.html(it.id,'thumb')}<div>${h(EX[it.id].n)} <span class="dim small">${it.sets.length} × ${EX[it.id].t==='time'?tgt(it.id)+' s':tgt(it.id)+' reps'}${it.cls&&cls()?` · ${h(cls().n)} drill`:''}</span></div></div>`).join('')}
   ${preview.items.some(it=>it.kind==='cool')?`<p class="dim small">Cool-down stretches · 2 min</p>`:''}
   <p class="dim small">About ${estMin(preview)} minutes, about ${Math.round(estKcal(preview))} kcal. Tap start and follow along.</p>
   <button class="wide" id="go" style="margin-top:8px">Start workout</button></div>
-  ${dungeonTeaser()}
+  ${unlockCard()}
+  ${unl('class')?classCard():''}
+  ${unl('dungeon')?dungeonTeaser():''}
   ${questCards()}
-  <div class="row"><button class="ghost" id="hist">Progress</button><button class="ghost" id="dng">Dungeons</button><button class="ghost" id="settings">Settings</button></div>`;
+  <div class="row"><button class="ghost" id="hist">Progress</button>${unl('dungeon')?'<button class="ghost" id="dng">Dungeons</button>':''}<button class="ghost" id="settings">Settings</button></div>`;
   $('#go').onclick=()=>session(buildSession(dk,f));
   app.querySelectorAll('[data-aug]').forEach(b=>b.onclick=()=>{S.aug={week:wk(),id:b.dataset.aug};save();home()});
+  bindUnlock(home);
+  app.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>pickClass(b.dataset.cls));
+  if($('#clschange'))$('#clschange').onclick=()=>{if(cls()&&!cls().combo){S.cls=null;save();home()}};
   const setF=g=>{S.today={...f,...g,date:today()};save();home()};
   app.querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{const a=b.dataset.area,s=new Set(f.areas);s.has(a)?s.delete(a):s.add(a);setF({areas:[...s]})});
   app.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setF({mode:b.dataset.mode}));
@@ -463,7 +473,7 @@ function home(){
   app.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const m=b.dataset.more,p=S.profile;
     if(m==='day')p.days=Math.min(6,p.days+1);if(m==='min')p.minutes=Math.min(60,p.minutes+15);S.moreAsked=today();save();home()});
   if($('#bk'))$('#bk').onclick=()=>backup().then(home);
-  $('#hist').onclick=progressView;$('#settings').onclick=settings;$('#dng').onclick=dungeons;if($('#dng2'))$('#dng2').onclick=dungeons;
+  $('#hist').onclick=progressView;$('#settings').onclick=settings;if($('#dng'))$('#dng').onclick=dungeons;if($('#dng2'))$('#dng2').onclick=dungeons;
 }
 // Estimates walk the same steps the guided workout runs: timed moves by their seconds, reps at about 3 s each.
 const workSec=(s,st)=>{const it=s.items[st.i],r=+it.sets[st.j].reps;return EX[it.id].t==='time'?r:r*3};
@@ -478,7 +488,7 @@ function questCards(){
     <div class="bar" style="height:8px;margin-top:4px"><i style="width:${pct(q.p,q.t)}%;${q.done?'background:repeating-linear-gradient(90deg,var(--good) 0 9px,transparent 9px 12px)':''}"></i></div></div>`).join('')}</div>`;
   const aug=A?`<div class="card"><p class="dim small">Augment active · until Sunday</p><h3>${h(A.n)}</h3><p class="small"><span style="color:var(--good)">▲ ${h(A.buff)}</span> &nbsp; <span style="color:var(--warn)">▼ ${h(A.cost)}</span></p></div>`
     :`<div class="card"><h3>Choose this week's augment</h3><p class="dim small">A buff for a cost you take on. Lasts until Sunday.</p><div class="opts">${augOffers().map(k=>`<button class="opt" data-aug="${k}"><b>${h(AUGS[k].n)}</b><br><span class="small" style="color:var(--good)">▲ ${h(AUGS[k].buff)}</span> &nbsp;<span class="small" style="color:var(--warn)">▼ ${h(AUGS[k].cost)}</span></button>`).join('')}</div></div>`;
-  return main+aug+side;
+  return main+(unl('aug')?aug:'')+(unl('side')?side:'');
 }
 // This week's calories against last week's: something to beat.
 function weekBeat(){
@@ -584,7 +594,8 @@ function draw(){
   const main=CUR.items.filter(x=>!x.kind),label=it.kind==='warm'?'Warm-up':it.kind==='cool'?'Cool-down':`Exercise ${main.indexOf(it)+1} of ${main.length}`;
   const head=`<div class="row between"><span class="dim small">${label} · <span id="total">${mmss(CUR.secs)}</span> · <span id="kcal">${Math.round(CUR.kcal||0)}</span> kcal</span>
     <button class="ghost" style="flex:0;padding:8px 12px" id="quit">Leave</button></div>
-    <div class="bar" style="margin:8px 0 16px"><i style="width:${100*CUR.pos/nSteps}%"></i></div>`;
+    <div class="bar" style="margin:8px 0 16px"><i style="width:${100*CUR.pos/nSteps}%"></i></div>
+    ${st.k==='work'&&!it.kind&&!CUR.dungeon&&cls()?`<p class="small" style="margin:0 0 8px;color:var(--accent)">${h(cls().n)} tempo · ${h(cls().tempo)}</p>`:''}`;
   let body='';
   if(st.k!=='work'){
     body=`<p class="dim">${st.k==='ready'?'Get ready':'Rest'}</p><div class="big" id="clock">${Math.ceil(CUR.left)}</div>
@@ -637,13 +648,14 @@ function finish(){
     const g=s.dungeon,won=mainItems(s).every(it=>it.sets.every(x=>x.done&&+x.reps>=+x.plan));
     xp=won?60*(g.d+1)*(g.boss?2:1)*(g.evo?2:1):20;
     s.dungeon.won=won;s.dungeon.hpLeft=mainItems(s).reduce((a,it)=>a+it.sets.reduce((b,x)=>b+Math.max(0,+x.plan-(x.done?+x.reps:0)),0),0);
-    if(won&&!g.evo){S.dg=S.dg||{d:0,f:0,cleared:[]};S.dg.f++;if(S.dg.f>=floorsOf(g.d)){S.dg.cleared.push(g.d);S.dg.d=g.d+1;S.dg.f=0;notes.push(`Dungeon cleared: ${DUNGEONS[g.d].n} (${floorsOf(g.d)} floors)!`)}}
+    if(won&&!g.evo){S.dg=S.dg||{d:0,f:0,cleared:[]};S.dg.f++;if(S.dg.f>=floorsOf(g.d)){S.dg.cleared.push(g.d);S.dg.d=g.d+1;S.dg.f=0;notes.push(`Dungeon cleared: ${DUNGEONS[g.d].n} (${floorsOf(g.d)} floors)!`);logEvent('dungeon',`Cleared ${DUNGEONS[g.d].n}`)}}
   }else if(s.bonus){
     mainItems(s).forEach(it=>it.sets.forEach(st=>{if(st.done){xp+=10;if(+st.reps>=+st.plan)xp+=5}}));
   }else{
     mainItems(s).forEach(it=>it.sets.forEach(st=>{if(st.done){xp+=10;if(+st.reps>=+st.plan)xp+=5}}));
     xp+=50;
     mainItems(s).forEach(it=>{const n=progress(it);if(n)notes.push(n)});
+    const cn=classPoints(s);if(cn.xp){xp+=cn.xp;notes.push(...cn.notes)}
     if(s.mode!=='only')S.rot++;      // a focus-only day doesn't use up a plan day
   }
   const A=!s.test?activeAug():null;if(A)xp=Math.round(xp*A.xp);
@@ -652,8 +664,11 @@ function finish(){
   const prev=S.history[S.history.length-1];
   if(s.bonus&&prev&&prev.date===s.date){prev.items.push(...rec.items);prev.xp+=xp;prev.kcal=(prev.kcal||0)+rec.kcal;prev.minutes=(prev.minutes||0)+rec.minutes}  // a bonus round joins today's workout
   else S.history.push(rec);
-  const quests=claimQuests(),earned=newBadges(),bonus=!s.test&&!s.bonus&&!s.dungeon?suggestBonus(s):null,restAsk=!s.test&&!s.bonus&&!s.dungeon?suggestRest():null;
-  let evolve=null;if(s.dungeon&&s.dungeon.won&&!s.dungeon.evo){if(Math.random()<evoChance()){evolve=monster(s.dungeon.d,s.dungeon.f,true);S.evoCh=0}else S.evoCh=Math.min(1,evoChance()+EVO_STEP)}delete S.draft;save();keepAwake(false);
+  const quests=claimQuests(),earned=newBadges(),bonus=!s.test&&!s.bonus&&!s.dungeon&&unl('bonus')?suggestBonus(s):null,restAsk=!s.test&&!s.bonus&&!s.dungeon?suggestRest():null;
+  let evolve=null;if(s.dungeon&&s.dungeon.won&&!s.dungeon.evo){if(Math.random()<evoChance()){evolve=monster(s.dungeon.d,s.dungeon.f,true);S.evoCh=0}else S.evoCh=Math.min(1,evoChance()+EVO_STEP)}
+  {const L2=levelInfo().l;if(L2>before)logEvent('level',`Reached level ${L2}`);if(rankOf(L2)!==rankOf(before))logEvent('rank',`Rank ${rankOf(L2)}`);
+   if(s.dungeon&&s.dungeon.won&&s.dungeon.evo)logEvent('dungeon',`Beat the evolved ${s.dungeon.name}`)}
+  delete S.draft;save();keepAwake(false);
   const after=levelInfo().l;after>before?cue('lvl',after):cue('done');
   app.innerHTML=`<h1>${s.dungeon?'Dungeon run complete':s.bonus?'Bonus round complete':'Workout complete'}</h1>
   ${s.dungeon?`<div class="card"><p class="dim small">${h(DUNGEONS[s.dungeon.d].n)} · Floor ${s.dungeon.f+1}${s.dungeon.boss?' · Boss':''}</p><h2>${s.dungeon.won?`Defeated ${h(s.dungeon.name)}!`:`${h(s.dungeon.name)} survives with ${s.dungeon.hpLeft} HP.`}</h2>
@@ -672,15 +687,171 @@ function finish(){
     <div class="row"><button id="restYes">Yes</button><button class="ghost" id="restNo">No</button></div></div>`:''}
   ${bonus?`<div class="card"><p class="dim small">Bonus round</p><h2>${h(bonus.ask)}</h2><p class="dim small">${h(bonus.why)} Counts toward today's workout.</p>
     <div class="row"><button id="bonusYes">Yes, add it</button><button class="ghost" id="bonusNo">Not today</button></div></div>`:''}
+  ${nextUnlock()&&ready(nextUnlock())?unlockCard():''}
   ${weekBeat()}
   <button class="wide${bonus?' ghost':''}" id="ok">Done</button>`;
-  $('#ok').onclick=home;
+  $('#ok').onclick=home;bindUnlock();
   if(restAsk){const done=t=>{$('#restcard').innerHTML=`<p class="small">${t}</p>`};
     $('#restYes').onclick=()=>{setRest(restAsk.id,restAsk.to);done(`Rest on ${h(EX[restAsk.id].n)} is now ${restAsk.to} s.`)};
     $('#restNo').onclick=()=>{S.restNo={...(S.restNo||{}),[restAsk.id]:today()};save();done('Kept your rest. Change it any time in Settings.')}}
   if(evolve){$('#evoYes').onclick=()=>fight(evolve);$('#evoNo').onclick=home}
   if(bonus){$('#bonusYes').onclick=()=>session({day:'bonus',title:'Bonus round',bonus:true,date:today(),items:bonus.items});$('#bonusNo').onclick=home}
 }
+// ---------- unlock path ----------
+// Features open one at a time, in order, once your own training says you're ready: show up, then hit your
+// targets, then keep weekly consistency. The app recommends the next one; you tap Unlock. Nothing locks again.
+const normalH=()=>S.history.filter(r=>!r.test&&r.day!=='dungeon');
+function hitRate(n){const sets=normalH().slice(-n).flatMap(r=>mainItems(r).flatMap(it=>it.sets));return sets.length?Math.round(100*sets.filter(x=>x.done&&+x.reps>=+x.plan).length/sets.length):0}
+function targetWeeks(){const by={};S.history.forEach(r=>{const k=weekKey(r.date);by[k]=(by[k]||0)+1});return Object.values(by).filter(v=>v>=S.profile.days).length}
+const UNLOCKS=[ // req: [label, value, target, unit]
+  {id:'side',n:'Side quests',d:'Three small goals each week for extra XP.',req:()=>[['Workouts',normalH().length,3],['Different days',new Set(normalH().map(r=>r.date)).size,2]]},
+  {id:'mix',n:'Full-body days',d:'Your focus mixed into full-body workouts, or added on top.',req:()=>[['Workouts',normalH().length,5],['Sets hit, last 3 workouts',hitRate(3),75,'%']]},
+  {id:'bonus',n:'Bonus rounds',d:'An extra set offered when you hit every target.',req:()=>[['Workouts',normalH().length,6],['Sets hit, last 3 workouts',hitRate(3),80,'%']]},
+  {id:'aug',n:'Augments',d:'A weekly card: more XP for extra work you choose.',req:()=>[['Workouts',normalH().length,8],['Weeks on target',targetWeeks(),1]]},
+  {id:'class',n:'Classes',d:'Pick a class and master its 4 weapons, one job at a time.',req:()=>[['Workouts',normalH().length,10],['Weeks on target',targetWeeks(),1],['Level',levelInfo().l,3]]},
+  {id:'dungeon',n:'Dungeons',d:'Monster fights, much harder than your daily quest.',req:()=>[['Workouts',normalH().length,12],['Weeks on target',targetWeeks(),2],['Sets hit, last 4 workouts',hitRate(4),90,'%'],['Level',levelInfo().l,5]]},
+];
+const unl=id=>(S.unlocked||[]).includes(id),nextUnlock=()=>UNLOCKS.find(u=>!unl(u.id)),ready=u=>u.req().every(([,v,t])=>v>=t);
+const reqRows=u=>u.req().map(([n,v,t,x=''])=>`<div class="row between small" style="margin-top:8px"><span>${v>=t?'✓ ':''}${h(n)}</span><span class="dim" style="flex:0;white-space:nowrap">${Math.min(v,t)}${x} / ${t}${x}</span></div>
+  <div class="bar" style="height:8px;margin-top:4px"><i style="width:${Math.min(100,100*v/t)}%"></i></div>`).join('');
+function unlockCard(){const u=nextUnlock();if(!u)return '';const r=ready(u);
+  return `<div class="card" id="unlockcard"><p class="dim small" style="${r?'color:var(--good)':''}">${r?'Recommended for you':'Next unlock'}</p><h3>${h(u.n)}</h3><p class="dim small">${h(u.d)}</p>
+  ${r?`<p class="small">Your training says you're ready.</p><button class="wide" data-unlock="${u.id}">Unlock ${h(u.n.toLowerCase())}</button>`:reqRows(u)}</div>`}
+function pathCard(){const i=UNLOCKS.findIndex(u=>!unl(u.id));
+  return `<div class="card"><h3>Your path</h3>${UNLOCKS.map((u,k)=>`<div style="margin-top:10px;${i>=0&&k>i?'opacity:.45':''}"><div class="row between"><b>${h(u.n)}</b>
+  <span class="small" style="flex:0;white-space:nowrap;color:${unl(u.id)?'var(--good)':k===i&&ready(u)?'var(--accent)':'var(--dim)'}">${unl(u.id)?'Unlocked':k===i?(ready(u)?'Ready':'Next'):'Locked'}</span></div>
+  ${k===i&&!ready(u)?reqRows(u):''}</div>`).join('')}</div>`}
+function bindUnlock(after){app.querySelectorAll('[data-unlock]').forEach(b=>b.onclick=()=>{const u=UNLOCKS.find(x=>x.id===b.dataset.unlock);
+  S.unlocked=[...new Set([...(S.unlocked||[]),u.id])];logEvent('unlock',`Unlocked ${u.n}`);save();if(after)after();else $('#unlockcard').innerHTML=`<h3>${h(u.n)} unlocked</h3><p class="dim small">Find it on your home screen.</p>`})}
+
+// ---------- classes ----------
+// Six basic classes. Each has 4 jobs, done in order; a job is a weapon, and its weapon sets the training: drill
+// slots, tempo and default rest. Points = sets you hit in normal workouts; a job upgrades itself once it has both
+// its points and its training days. Finishing job 4 finishes the class. Basic classes can be switched any time
+// (progress is kept). Two finished basic classes open a combined class: one at a time, locked in until finished.
+const J=(n,d,slots,tempo,rest)=>({n,d,slots,tempo,rest});
+const CLASSES={
+  knight:{n:'Knight',body:'A strong, solid frame: chest, legs and back.',days:1.2,jobs:[
+    J('Sword & Shield','One sword, one shield: push and brace.',['push','core','triceps'],'Strong push, 2 s down, brace your core.',1.1),
+    J('Longsword','Two-handed strikes: your legs drive the swing.',['legs','push','abs'],'Drive up, 2 s down.',1.15),
+    J('Tower Shield','Hold the line against anything.',['core','legs','shoulders'],'Hold and brace: pause 2 s at the hardest point.',1.2),
+    J('Greatsword','The heaviest blade: power from the hips.',['hinge','legs','abs'],'Explosive up, 3 s down.',1.25)]},
+  assassin:{n:'Assassin',body:'Lean and quick: low body fat, fast feet, a hard core.',days:0.8,jobs:[
+    J('Dagger','One quick blade: in and out.',['hiit','push','core'],'Quick: 1 s up, 1 s down.',0.7),
+    J('Throwing Knives','Snap throws: quick shoulders and arms.',['shoulders','triceps','core'],'Snap up fast, 2 s down.',0.7),
+    J('Claws','Grip, pull and a hard core.',['pull','biceps','abs'],'Fast pull, squeeze 1 s.',0.65),
+    J('Dual Blades','Two blades, non-stop.',['hiit','cardio','abs'],'Fast: about 1 s a rep, keep moving.',0.6)]},
+  archer:{n:'Archer',body:'A steady upper back and shoulders, a rock-solid core.',days:1,jobs:[
+    J('Shortbow','Shoot on the move.',['cardio','pull','legs'],'Light and quick: 1 s up, 1 s down.',0.8),
+    J('Recurve Bow','Snap and control.',['pull','biceps','shoulders'],'Quick draw, 2 s release.',0.9),
+    J('Crossbow','A steady aim from a low stance.',['legs','core','calves'],'Steady: 2 s down, pause, 2 s up.',1),
+    J('Longbow','The giant bow: a heavy draw held still.',['pull','shoulders','core'],'Draw slow, hold 2 s at the top, 2 s down.',1.1)]},
+  monk:{n:'Monk',body:'Light, mobile and balanced: total body control.',days:1,jobs:[
+    J('Open Palm','Balance and stillness.',['core','glutes','calves'],'Slow and still: hold the hardest point 2 s.',0.9),
+    J('Fists','Fast strikes from a strong base.',['push','hiit','core'],'Sharp: fast up, 2 s down.',0.8),
+    J('Staff','Spin and sweep, all core.',['abs','shoulders','core'],'Smooth twists, 2 s each way.',0.9),
+    J('Iron Body','Hold every position like stone.',['core','legs','push'],'Hold the hardest point 3 s.',1)]},
+  berserker:{n:'Berserker',body:'Big, powerful and tireless.',days:1.1,jobs:[
+    J('Hand Axe','Short, hard chops.',['push','hiit','abs'],'Hard and fast up, 2 s down.',0.8),
+    J('Twin Axes','Two axes, endless swings.',['cardio','shoulders','abs'],'Fast: keep swinging.',0.7),
+    J('War Hammer','One huge overhead smash.',['shoulders','legs','core'],'Explode up, 3 s down.',1.1),
+    J('Greataxe','The biggest swing: legs, hips, everything.',['hinge','legs','hiit'],'Explosive up, 3 s down.',1.2)]},
+  lancer:{n:'Lancer',body:'Strong legs, a strong core, a steady reach.',days:1,jobs:[
+    J('Javelin','Run and throw.',['cardio','shoulders','legs'],'Quick: 1 s up, 1 s down.',0.8),
+    J('Spear','Long lunges and a steady thrust.',['legs','push','glutes'],'Deep lunge, 2 s down, drive up.',0.9),
+    J('Pike','Hold the line with a long reach.',['core','shoulders','legs'],'Steady: pause 2 s at full reach.',1),
+    J('Halberd','Big rotations with a long blade.',['abs','shoulders','hinge'],'Controlled twist, 2 s each way.',1.1)]},
+};
+const COMBO_NAMES={'archer+assassin':'Stalker','archer+berserker':'Hunter','archer+knight':'Sentinel','archer+lancer':'Skirmisher','archer+monk':'Wayfarer',
+  'assassin+berserker':'Reaver','assassin+knight':'Duelist','assassin+lancer':'Harrier','assassin+monk':'Ninja','berserker+knight':'Warlord',
+  'berserker+lancer':'Vanguard','berserker+monk':'Brawler','knight+lancer':'Dragoon','knight+monk':'Paladin','lancer+monk':'Templar'};
+// A combined class: each job pairs both parents' weapons at that job, trains both (3 drills), needs 1.5x points and days.
+function classDef(id){if(CLASSES[id])return {...CLASSES[id],id,combo:false};const n=COMBO_NAMES[id];if(!n)return null;
+  const [a,b]=id.split('+').map(k=>CLASSES[k]);
+  return {id,n,combo:true,parents:[a.n,b.n],body:`The best of both: ${a.body.split(':')[0].toLowerCase()} and ${b.body.split(':')[0].toLowerCase()}.`,days:1.5*Math.max(a.days,b.days),
+    jobs:a.jobs.map((x,i)=>{const y=b.jobs[i];return J(`${x.n} + ${y.n}`,`${x.d} ${y.d}`,[...new Set([x.slots[0],y.slots[0],x.slots[1],y.slots[1],x.slots[2]])],`${x.tempo} Then: ${y.tempo.toLowerCase()}`,(x.rest+y.rest)/2)})}}
+// Line icons, 24x24, stroked in the text colour: one per class and one per weapon. Combined: both parents.
+const CLASS_ICON={knight:'M5 20V11C5 6 8 3 12 3s7 3 7 8v9ZM5 12h14M12 12v8',assassin:'M4 21C4 12 7 3 12 3s8 9 8 18M8 13c1-2 7-2 8 0l-2 2h-4Z',
+  archer:'M6 2c10 4 10 16 0 20M6 2v20M3 12h17M18 10l2 2-2 2',monk:'M12 20c-4-4-4-10 0-14 4 4 4 10 0 14ZM12 20c-5 0-9-3-9-7 3 0 6 2 9 7M12 20c5 0 9-3 9-7-3 0-6 2-9 7',
+  berserker:'M6 20v-8c0-4 3-6 6-6s6 2 6 6v8ZM6 11C3 10 2 7 3 4c2 3 3 4 5 4M18 11c3-1 4-4 3-7-2 3-3 4-5 4M6 14h12',lancer:'M6 22V2M6 2l3 4H3ZM6 7l10 2-10 3'};
+const WEAPON_ICON={'Sword & Shield':'M10 4l6 2.5v4c0 4-2.5 6.5-6 8-3.5-1.5-6-4-6-8v-4ZM20 3l-8 8M18 8l-3-3','Longsword':'M18 4 7 15M5 13l4 4M7 15l-4 4M15 4h3v3',
+  'Tower Shield':'M6 3h12v12c0 3-3 5-6 6-3-1-6-3-6-6ZM12 6v12','Greatsword':'M20 4 7 17M4.5 13.5l6 6M6 18l-3 3M16 4h4v4',
+  'Dagger':'M17 7l-6 6M9 11l4 4M10 14l-3 3M17 7l1.5-1.5','Throwing Knives':'M5 5l10 10M19 5 9 15M13 17l4-4M7 13l4 4','Claws':'M6 4c2 6 2 10 0 16M12 4c2 6 2 10 0 16M18 4c2 6 2 10 0 16',
+  'Dual Blades':'M4 4l12 12M20 4 8 16M14 18l4-4M6 14l4 4','Shortbow':'M7 4c7 4 7 12 0 16M7 4v16M4 12h13M15 10l2 2-2 2','Recurve Bow':'M8 3c-2 3 5 5 5 9s-7 6-5 9M8 3v18M5 12h13',
+  'Crossbow':'M4 9c4-4 12-4 16 0M12 6v15M4 9l8 4 8-4M10 19h4','Longbow':'M6 2c10 4 10 16 0 20M6 2v20M3 12h17M18 10l2 2-2 2',
+  'Open Palm':'M8 21v-9M8 12V5M11 11V3M14 11V4M17 12V7M8 21c6 0 9-3 9-9M8 14l-3-3','Fists':'M6 10h11c2 0 2 4 0 4H6ZM6 14v5h9v-5M9 10v4M12 10v4M15 10v4',
+  'Staff':'M5 20 19 4M3 18l4 4M17 2l4 4','Iron Body':'M12 2.5a2 2 0 1 1 0 4 2 2 0 1 1 0-4ZM12 8v6M7 9h10M12 14l-4 7M12 14l4 7',
+  'Hand Axe':'M7 21l8-14M13 4c4 0 7 3 7 7l-5-4Z','Twin Axes':'M4 21l7-12M9 6c3-1 5 2 5 5ZM20 21l-7-12M15 6c-3-1-5 2-5 5Z','War Hammer':'M12 9v12M6 4h12v5H6Z',
+  'Greataxe':'M12 3v18M12 5c6 0 8 4 8 8-4-1-6-2-8-2M12 5c-6 0-8 4-8 8 4-1 6-2 8-2','Javelin':'M4 20 20 4M20 4l-5 1M20 4l-1 5M6 15l3 3',
+  'Spear':'M5 19 16 8M15 5l6-2-2 6ZM7 15l2 2','Pike':'M12 22V6M12 2l3 5H9ZM9 10h6','Halberd':'M8 22V4M8 4l3-2M8 6c6 0 8 3 8 7-4-1-6-2-8-2'};
+const svgI=(d,sz)=>`<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const classIcon=(id,sz=22)=>id.split('+').map(k=>svgI(CLASS_ICON[k]||'',sz)).join('');
+const weaponIcon=(n,sz=16)=>n.split(' + ').map(w=>svgI(WEAPON_ICON[w]||'',sz)).join('');
+const PTS_NEED=[40,60,80,100],DAYS_NEED=[5,7,9,12];
+const need=c=>({pts:Math.round(PTS_NEED[c.job]*(c.combo?1.5:1)),days:Math.round(DAYS_NEED[c.job]*c.days)});
+const cp=id=>(S.cp||{})[id]||{job:0,pts:0,days:[]};
+// The active job: what workouts, rest and tempo read. n = weapon name.
+function cls(){if(!S.cls)return null;const c=classDef(S.cls.id);if(!c)return null;const p=cp(c.id),j=c.jobs[p.job];if(!j)return null;
+  return {...j,cn:c.n,id:c.id,combo:c.combo,days:c.days,job:p.job,pts:p.pts,dayN:p.days.length,jobs:c.jobs}}
+function addClassDrill(items,seen){const c=cls();if(!c||!unl('class'))return;
+  let n=c.combo?(c.job>=2?3:2):(c.job>=3?3:c.job>=1?2:1);const sets=2+(c.job>=2?1:0);
+  for(const slot of c.slots){if(!n)break;const id=exFor(slot);if(!id||seen.has(id))continue;seen.add(id);items.push({...bonusItem(id,sets,slot),cls:true});n--}}
+function classPoints(s){const c=cls();if(!c)return {xp:0,notes:[]};
+  const hit=mainItems(s).reduce((a,it)=>a+it.sets.filter(x=>x.done&&+x.reps>=+x.plan).length,0);
+  const p=cp(c.id),now={job:p.job,pts:p.pts+hit,days:[...new Set([...p.days,today()])]},nd=need(c),notes=[];let xp=0;
+  notes.push(`${c.n}: +${hit} points (${Math.min(now.pts,nd.pts)} / ${nd.pts}), training days ${Math.min(now.days.length,nd.days)} / ${nd.days}`);
+  if(now.pts>=nd.pts&&now.days.length>=nd.days){
+    if(now.job<3){now.job++;now.pts=0;now.days=[];xp+=c.combo?200:100;const nx=c.jobs[now.job].n;
+      notes.push(`Job up: ${c.cn} job ${now.job+1}, ${nx}! (+${c.combo?200:100} XP)`);logEvent('class',`Reached ${nx} (${c.cn})`)}
+    else{xp+=c.combo?800:300;const was=(S.clsDone||[]).filter(k=>CLASSES[k]).length;S.clsDone=[...new Set([...(S.clsDone||[]),c.id])];S.cls=null;
+      notes.push(`Class finished: ${c.cn}! (+${c.combo?800:300} XP) Pick your next class on the home screen.`);logEvent('class',`Finished the ${c.cn} class`);
+      if(!c.combo&&was<2&&S.clsDone.filter(k=>CLASSES[k]).length>=2)notes.push('Combined classes unlocked!')}}
+  S.cp={...(S.cp||{}),[c.id]:now};return {xp,notes}}
+const comboOpen=id=>{const [a,b]=id.split('+'),d=S.clsDone||[];return d.includes(a)&&d.includes(b)&&!d.includes(id)};
+function pickClass(id){const c=classDef(id);if(!c)return;S.cls={id};if(!(S.cp||{})[id])logEvent('class',`Chose the ${c.n} class`);S.cp={...(S.cp||{}),[id]:cp(id)};delete S.today;save();home()}
+function classCard(){const c=cls(),done=S.clsDone||[];
+  if(!c){const basic=Object.keys(CLASSES).map(classDef),combos=Object.keys(COMBO_NAMES).filter(comboOpen).map(classDef);
+    const opt=d=>{const p=cp(d.id),fin=done.includes(d.id);return `<button class="opt" data-cls="${d.id}"${fin?' disabled style="opacity:.5"':''}><span class="ico">${classIcon(d.id)}</span> <b>${h(d.n)}</b>${d.combo?` <span class="dim small">· ${h(d.parents.join(' + '))}</span>`:''}${fin?' <span class="small" style="color:var(--good)">· Finished</span>':(S.cp||{})[d.id]?` <span class="small" style="color:var(--accent)">· Job ${p.job+1} of 4</span>`:''}<br><span class="small">${h(d.body)}</span><br><span class="dim small">${d.jobs.map(x=>`<span class="ico">${weaponIcon(x.n,14)}</span> ${h(x.n)}`).join(' → ')}</span></button>`};
+    return `<div class="card"><h3>${done.length?'Choose your next class':'Choose your class'}</h3><p class="dim small">Each class has 4 jobs, one weapon each, done in order. The weapon sets your drills, tempo and rest. You can switch basic classes any time.</p>
+    <div class="opts">${basic.map(opt).join('')}</div>
+    ${combos.length?`<h3 style="margin-top:14px">Combined classes</h3><p class="dim small" style="color:var(--warn)">Locked in once chosen: you can't switch until it's finished.</p><div class="opts">${combos.map(opt).join('')}</div>`
+      :`<p class="dim small" style="margin-top:10px">Finish two basic classes to open a combined class.</p>`}</div>`}
+  const nd=need(c),bar=(v,t)=>`<div class="bar" style="height:8px;margin-top:4px"><i style="width:${Math.min(100,100*v/t)}%"></i></div>`,ids=c.slots.map(exFor).filter(Boolean);
+  return `<div class="card"><div class="row between"><div style="display:flex;gap:12px;align-items:center"><span class="wpn">${weaponIcon(c.n,c.combo?26:34)}</span><div><p class="dim small"><span class="ico">${classIcon(c.id,14)}</span> ${h(c.cn)} · Job ${c.job+1} of 4</p><h3>${h(c.n)}</h3></div></div>${c.combo?'<span class="dim small" style="flex:0;white-space:nowrap">Locked in</span>':'<button class="ghost" id="clschange" style="flex:0">Change</button>'}</div>
+  <p class="dim small">${h(c.d)}</p>
+  <div class="row between small" style="margin-top:8px"><span>Points</span><span class="dim" style="flex:0;white-space:nowrap">${Math.min(c.pts,nd.pts)} / ${nd.pts}</span></div>${bar(c.pts,nd.pts)}
+  <div class="row between small" style="margin-top:8px"><span>Training days</span><span class="dim" style="flex:0;white-space:nowrap">${Math.min(c.dayN,nd.days)} / ${nd.days}</span></div>${bar(c.dayN,nd.days)}
+  <div class="jobpath">${c.jobs.map((x,i)=>`<span class="${i<c.job?'done':i===c.job?'cur':''}" title="${h(x.n)}">${weaponIcon(x.n,16)}</span>`).join('')}</div>
+  <p class="dim small">${c.job<3?`Next: ${h(c.jobs[c.job+1].n)}. It upgrades itself when both bars are full.`:'Last job: fill both bars to finish the class.'}</p>
+  <p class="small"><b>Tempo:</b> ${h(c.tempo)}</p><p class="small"><b>Rest:</b> ${Math.round(GOALS[S.profile.goal].rest*c.rest/5)*5} s by default. <b>Drills:</b> ${ids.map(id=>h(EX[id].n)).join(', ')}</p></div>`}
+
+// ---------- memory lane ----------
+// Milestones are logged as they happen; badges carry their own dates; breaks of 7+ days (and the comeback) come
+// from the workout history. Shown on the Progress calendar and as a dated lane per year.
+function logEvent(type,text,date=today()){S.events=[...(S.events||[]),{date,type,text}]}
+function breaks(){const ds=[...new Set(S.history.map(r=>r.date))].sort(),out=[];
+  for(let i=1;i<ds.length;i++){const g=daysBetween(ds[i-1],ds[i]);if(g>=7)out.push({date:ds[i],type:'break',text:`Back after ${g-1} days off`})}
+  const last=ds[ds.length-1],g=last?daysBetween(last,today()):0;if(g>=7)out.push({date:today(),type:'break',text:`${g} days since your last workout`});
+  return [...out,...missedWeeks()]}
+// Finished weeks (since you started) below your weekly target, dated on that week's Sunday.
+function missedWeeks(){if(!S.start||!S.profile)return [];const by={},out=[],t=S.profile.days;S.history.forEach(r=>{const k=weekKey(r.date);by[k]=(by[k]||0)+1});
+  for(let d=new Date(weekKey(S.start)+'T00:00');ymd(d)<weekKey(today());d.setDate(d.getDate()+7)){const k=ymd(d),n=by[k]||0;
+    if(n<t){const sun=new Date(d);sun.setDate(sun.getDate()+6);out.push({date:ymd(sun),type:'miss',text:`Missed weekly target: ${n} of ${t} days`})}}
+  return out}
+function laneEvents(){const first=S.history.map(r=>r.date).sort()[0];
+  const badges=Object.entries(S.badges||{}).map(([id,date])=>{const b=BADGES.find(x=>x.id===id);return b&&{date,type:'badge',text:b.n}}).filter(Boolean);
+  return [...(first?[{date:first,type:'start',text:'First workout'}]:[]),...(S.events||[]),...badges,...breaks()].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
+const LANE_ICON={miss:'✕',start:'★',level:'▲',rank:'◆',badge:'✦',unlock:'◇',class:'⚔',dungeon:'☗',break:'↺'};
+let laneYear=null;const bad=e=>e.type==='break'||e.type==='miss';
+function laneCard(){const all=laneEvents();if(!all.length)return '';
+  const years=[...new Set(all.map(e=>e.date.slice(0,4)))].sort(),y=years.includes(laneYear)?laneYear:years[years.length-1],list=all.filter(e=>e.date.startsWith(y));
+  let month='',rows='';list.forEach(e=>{const d=new Date(e.date+'T00:00'),m=d.toLocaleDateString(undefined,{month:'long'});
+    if(m!==month){month=m;rows+=`<div class="lm" style="grid-column:1/-1">${m}</div>`}
+    rows+=`<span class="ld">${d.toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span><span style="color:${bad(e)?'var(--bad)':'var(--warn)'}">${LANE_ICON[e.type]||'•'}</span><span class="small"${bad(e)?' style="color:var(--bad)"':''}>${h(e.text)}</span>`});
+  const hi=list.filter(e=>!bad(e)).length,br=list.filter(e=>e.type==='break').length,ms=list.filter(e=>e.type==='miss').length;
+  return `<div class="card"><div class="row between"><h3>Memory lane</h3>${years.length>1?`<div class="chips" style="flex:0">${years.map(v=>`<button class="chip${v===y?' on':''}" data-year="${v}">${v}</button>`).join('')}</div>`:`<span class="dim small" style="flex:0">${y}</span>`}</div>
+  <p class="dim small">${hi} highlight${hi===1?'':'s'}${ms?` · ${ms} missed week${ms===1?'':'s'}`:''}${br?` · ${br} break${br===1?'':'s'}, each one a comeback`:''}</p><div class="lane">${rows}</div></div>`}
+
 // ---------- dungeons ----------
 // Six dungeons, E to S. Deeper tiers have more floors (E 3 ... S 8); the last floor is the boss.
 // A monster is a circuit (20 s rests) built from your own exercises, so it grows with your level, at more volume
@@ -734,6 +905,7 @@ function dungeonTeaser(){
   <button class="ghost wide" id="dng2">Enter dungeon</button></div>`;
 }
 function dungeons(){
+  if(!unl('dungeon'))return home();
   const g=dg();
   app.innerHTML=`<div class="row between"><h1>Dungeons</h1><button class="ghost" style="flex:0" id="back">Back</button></div>
   <p class="dim small">Monsters are circuits with short rests and more reps than your normal sets. Hit every set to win. Nobody knows how deep a dungeon goes. One run a day.</p>
@@ -791,8 +963,9 @@ function progressView(){
   const H=S.history,mins=H.reduce((a,r)=>a+(r.minutes||0),0);
   const days=new Set(H.map(r=>r.date)),now=new Date(),y=now.getFullYear(),m=now.getMonth();
   const first=(new Date(y,m,1).getDay()+6)%7,dim=new Date(y,m+1,0).getDate();
+  const evDays={};laneEvents().forEach(e=>(evDays[e.date]=evDays[e.date]||[]).push(e));
   let cal='';for(let i=0;i<first;i++)cal+='<span></span>';
-  for(let d=1;d<=dim;d++){const k=ymd(new Date(y,m,d));cal+=`<span class="${days.has(k)?'hit':''}${k===today()?' now':''}">${d}</span>`}
+  for(let d=1;d<=dim;d++){const k=ymd(new Date(y,m,d));const ev=evDays[k];cal+=`<span class="${days.has(k)?'hit':''}${k===today()?' now':''}${ev&&ev.some(e=>!bad(e))?' ev':''}${ev&&ev.some(bad)?' brk':''}"${ev?` title="${h(ev.map(e=>e.text).join(' · '))}"`:''}>${d}</span>`}
   const weeks=[];for(let w=7;w>=0;w--){const d=new Date(weekKey(today())+'T00:00');d.setDate(d.getDate()-7*w);const k=ymd(d);weeks.push(H.filter(r=>weekKey(r.date)===k).length)}
   const maxW=Math.max(S.profile.days,...weeks);
   const best={};H.forEach(r=>r.items.filter(it=>!it.kind).forEach(it=>it.sets.filter(s=>s.done).forEach(s=>{const v=+s.reps||0;if(!best[it.id]||v>best[it.id])best[it.id]=v})));
@@ -801,6 +974,8 @@ function progressView(){
   app.innerHTML=`<div class="row between"><h1>Progress</h1><button class="ghost" style="flex:0" id="back">Back</button></div>
   <div class="card stats"><div><b>${H.length}</b><span class="dim small">Workouts</span></div><div><b>${mins}</b><span class="dim small">Minutes</span></div><div><b>${weekStats().streak}</b><span class="dim small">Weeks on target</span></div></div>
   ${kcalLog()}
+  ${pathCard()}
+  ${laneCard()}
   <div class="card"><h3>Rank tiers</h3><div class="chips">${RANKS.slice().reverse().map(([lv,r])=>`<span class="chip${rankOf(levelInfo().l)===r?' on':''}">${rankTag(r)} <span class="dim small">lv ${lv}</span></span>`).join('')}</div>
   <p class="dim small">${(()=>{const nx=RANKS.slice().reverse().find(([lv])=>lv>levelInfo().l);return nx?`Next: rank ${nx[1]} at level ${nx[0]}.`:'Top rank reached.'})()}</p></div>
   <div class="card"><h3>Lifetime</h3>${(()=>{const L=lifetime();return `<div class="stats" style="grid-template-columns:repeat(4,1fr)"><div><b>${L.push}</b><span class="dim small">Push-ups</span></div><div><b>${L.legs}</b><span class="dim small">Leg reps</span></div><div><b>${L.reps}</b><span class="dim small">All reps</span></div><div><b>${Math.round(L.core/60)}</b><span class="dim small">Hold min</span></div></div>`})()}</div>
@@ -815,10 +990,11 @@ function progressView(){
   <p class="dim small">Green weeks hit your ${S.profile.days}-day target.</p></div>
   <div class="card"><h3>Personal bests</h3>${Object.keys(best).length?Object.entries(best).map(([id,v])=>`<p class="small">${h(EX[id].n)}: <b>${v}</b> ${EX[id].t==='time'?'s':'reps'}</p>`).join(''):'<p class="dim small">Finish a workout to see records.</p>'}</div>
   <h3 style="margin-top:16px">Recent workouts</h3>
-  ${rows.map(r=>`<div class="card"><div class="row between"><h3>${h(r.title||(r.test?'Test day':DAYS[r.day].n))}</h3><span class="dim small">${r.date} · ${r.minutes||0} min${r.kcal?` · ${r.kcal} kcal`:''} · +${r.xp} XP</span></div>
+  ${rows.map(r=>`<div class="card"><div class="row between"><h3>${h(r.title||(r.test?'Test day':DAYS[r.day]?.n||'Workout'))}</h3><span class="dim small">${r.date} · ${r.minutes||0} min${r.kcal?` · ${r.kcal} kcal`:''} · +${r.xp} XP</span></div>
   ${r.items.filter(it=>!it.kind).map(it=>{const d=it.sets.filter(s=>s.done);return d.length?`<p class="small">${h(EX[it.id].n)}: <span class="dim">${d.map(s=>(s.kg?s.kg+' kg × ':'')+s.reps).join(', ')}</span></p>`:''}).join('')}</div>`).join('')}`;
   $('#back').onclick=home;
   app.querySelectorAll('[data-kv]').forEach(b=>b.onclick=()=>{S.kview=b.dataset.kv;save();progressView()});
+  app.querySelectorAll('[data-year]').forEach(b=>b.onclick=()=>{laneYear=b.dataset.year;progressView()});
   $('#wsave').onclick=()=>{const kg=+$('#wkg').value,cm=+$('#hcm').value;
     if((kg&&(kg<30||kg>300))||(cm&&(cm<100||cm>250)))return alert('Check the numbers: weight in kg, height in cm.');
     if(kg)logWeight(kg);if(cm)S.height=cm;save();progressView()};
@@ -914,7 +1090,7 @@ function pick(list,n,key){const r=seeded(key);return list.map(v=>[r(),v]).sort((
 function sideQuests(){
   if(!S.side||S.side.week!==wk()){
     const tier=Math.min(2,Math.floor((levelInfo().l-1)/7)),must=S.profile.main==='belly'?['kcal']:[];
-    const rest=pick(SIDE.filter(q=>!must.includes(q.id)),3-must.length,wk());
+    const rest=pick(SIDE.filter(q=>!must.includes(q.id)&&(q.id!=='bonus'||unl('bonus'))),3-must.length,wk());
     S.side={week:wk(),list:[...SIDE.filter(q=>must.includes(q.id)),...rest].map(q=>({id:q.id,t:Math.min(q.t[tier],q.id==='days'?S.profile.days:1e9),done:false}))};save();
   }
   return S.side.list.map(x=>{const q=SIDE.find(y=>y.id===x.id);return{...x,name:q.n(x.t),p:Math.min(x.t,q.p())}});
@@ -922,7 +1098,7 @@ function sideQuests(){
 // Pays out finished quests: 75 XP per side quest, more for each main chapter. Returns lines to show.
 function claimQuests(){
   const out=[];
-  sideQuests().forEach(q=>{if(!q.done&&q.p>=q.t){S.side.list.find(x=>x.id===q.id).done=true;S.xp+=75;out.push(`Side quest complete: ${q.name} (+75 XP)`)}});
+  if(unl('side'))sideQuests().forEach(q=>{if(!q.done&&q.p>=q.t){S.side.list.find(x=>x.id===q.id).done=true;S.xp+=75;out.push(`Side quest complete: ${q.name} (+75 XP)`)}});
   for(let c=CHAPTERS[S.chapter||0];c;c=CHAPTERS[S.chapter||0]){const[v,t]=c.p();if(v<t)break;const xp=150+50*(S.chapter||0);S.xp+=xp;out.push(`Main quest complete: Chapter ${(S.chapter||0)+1}, ${c.n} (+${xp} XP)`);S.chapter=(S.chapter||0)+1}
   return out;
 }
@@ -937,7 +1113,7 @@ const AUGS={
   slow_burn:{n:'Slow Burn',buff:'+20% XP',cost:'Lower every rep slowly, 3 seconds down',xp:1.2},
   steady:{n:'Steady',buff:'+10% XP',cost:'No extra work',xp:1.1},
 };
-const activeAug=()=>S.aug&&S.aug.week===wk()?{id:S.aug.id,...AUGS[S.aug.id]}:null;
+const activeAug=()=>unl('aug')&&S.aug&&S.aug.week===wk()?{id:S.aug.id,...AUGS[S.aug.id]}:null;
 const augOffers=()=>pick(Object.keys(AUGS),3,'aug'+wk());
 function applyAug(items,f){
   const A=activeAug();if(!A||!items.length)return;
@@ -1001,7 +1177,7 @@ function settings(){
   ${p.main==='belly'?'<p class="dim">Belly fat comes off as your overall body fat drops: core work, cardio and full-body training, with a little less food. Ab exercises alone do not burn belly fat.</p>':''}
   <button class="ghost wide" id="fspd" style="margin-top:6px">Figure speed: ${figSpeed()}×</button>
   <button class="ghost wide" id="warm" style="margin-top:6px">Warm-up and cool-down: ${S.warm===false?'off':'on'}</button></div>
-  <div class="card small"><h3>Rest times</h3><p class="dim">Rest after each set, per exercise. Your goal's default is ${GOALS[p.goal].rest} s. Dungeons always rest 20 s.</p>
+  <div class="card small"><h3>Rest times</h3><p class="dim">Rest after each set, per exercise. Your default is ${Math.round(GOALS[p.goal].rest*(cls()?.rest||1)/5)*5} s${cls()?` (${h(cls().n)} class)`:''}. Dungeons always rest 20 s.</p>
   ${restIds().map(id=>`<div class="rrow"><span>${h(EX[id].n)}</span><button class="ghost" data-rd="${id}" data-d="-5" aria-label="Less rest">−</button><b>${restOf(id)} s</b><button class="ghost" data-rd="${id}" data-d="5" aria-label="More rest">+</button></div>`).join('')}</div>
   <div class="card small"><h3>Look</h3><button class="ghost wide" id="theme" style="margin-top:6px">Theme: ${({auto:'Auto (follows your phone)',dark:'Dark',light:'Light'})[S.theme||'auto']}</button></div>
   <div class="card small"><h3>Sync</h3><p class="dim">Keeps an encrypted copy in a secret gist in your own GitHub account, so a new phone or a lost phone loses nothing. Syncs on open, after everything you finish, and every hour while the app is open.</p>
