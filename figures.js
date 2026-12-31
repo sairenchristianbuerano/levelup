@@ -143,7 +143,7 @@ const FIG = (() => {
   const ln = (a, b, w, c) => `<line x1="${n1(a[0])}" y1="${n1(a[1])}" x2="${n1(b[0])}" y2="${n1(b[1])}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
   const dot = (p, r, c) => `<circle cx="${n1(p[0])}" cy="${n1(p[1])}" r="${r}" fill="${c}"/>`;
   function draw(d, P, ghost) {
-    const v = d.v, J = joints(P, v), MAIN = 'var(--accent,#9fc3ff)', FAR = v === 'f' ? MAIN : '#5b6f96', PROP = '#3a4560';
+    const v = d.v, J = joints(P, v), MAIN = 'var(--accent,#5ee0ff)', FAR = v === 'f' ? MAIN : 'var(--fig-far,#4d6b78)', PROP = 'var(--fig-prop,#22313c)';
     const limbS = (j, c, w) => ln(j[0], j[1], w, c) + ln(j[1], j[2], w, c);
     const foot = (j, c, mir) => ln(j[2], add(j[2], dir((mir ? -1 : 1) * (P.f ?? 90)), LEN.foot), 4, c);
     const pr = d.pr || [], top = pr.some(p => p[0] === 'top');
@@ -151,10 +151,10 @@ const FIG = (() => {
     for (const p of pr) {
       if (p[0] === 'box') back += `<rect x="${p[1]}" y="${p[2]}" width="${p[3]}" height="${p[4]}" rx="2" fill="${PROP}"/>`;
       if (p[0] === 'wall') back += ln([p[1], 6], [p[1], G + 3], 3, PROP);
-      if (p[0] === 'cable') back += ln(J.a1[2], [p[1], p[2]], 1.2, '#8b95ab');
-      if (p[0] === 'bar') back += ln(add(J.a1[2], [-1, 0], 14), add(J.a1[2], [1, 0], 14), 3, '#8b95ab');
-      if (p[0] === 'plate') { const f = J.l1[2], h = J.hip, L = Math.hypot(f[0] - h[0], f[1] - h[1]), q = [(f[1] - h[1]) / L, -(f[0] - h[0]) / L]; front += ln(add(f, q, -12), add(f, q, 12), 4, '#8b95ab'); }
-      if (p[0] === 'db' || p[0] === 'db1') front += dot(J.a1[2], 4, '#c9d3e6') + (p[0] === 'db' ? dot(J.a2[2], 4, '#8b95ab') : '');
+      if (p[0] === 'cable') back += ln(J.a1[2], [p[1], p[2]], 1.2, 'var(--dim,#8aa3ad)');
+      if (p[0] === 'bar') back += ln(add(J.a1[2], [-1, 0], 14), add(J.a1[2], [1, 0], 14), 3, 'var(--dim,#8aa3ad)');
+      if (p[0] === 'plate') { const f = J.l1[2], h = J.hip, L = Math.hypot(f[0] - h[0], f[1] - h[1]), q = [(f[1] - h[1]) / L, -(f[0] - h[0]) / L]; front += ln(add(f, q, -12), add(f, q, 12), 4, 'var(--dim,#8aa3ad)'); }
+      if (p[0] === 'db' || p[0] === 'db1') front += dot(J.a1[2], 4, 'var(--text,#e8f4f8)') + (p[0] === 'db' ? dot(J.a2[2], 4, 'var(--dim,#8aa3ad)') : '');
     }
     const far = limbS(J.a2, FAR, 5) + limbS(J.l2, FAR, 6) + foot(J.l2, FAR, v === 'f');
     const body = ln(J.hip, J.sh, 7, MAIN) + dot(J.hd, LEN.head, MAIN);

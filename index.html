@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Level Up</title>
 <style>
-:root{--bg:#0b0e17;--card:#141a28;--line:#232c40;--text:#e8ecf5;--dim:#8b95ab;--accent:#9fc3ff;--good:#7fe0a8;--warn:#ffcf7a;--bad:#ff8f8f}
+:root{--bg:#0b0e17;--card:#141a28;--line:#232c40;--text:#e8ecf5;--dim:var(--dim);--accent:#9fc3ff;--good:#7fe0a8;--warn:#ffcf7a;--bad:#ff8f8f}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);min-height:100vh;
@@ -25,16 +25,16 @@ button{font:inherit;color:var(--bg);background:var(--accent);border:0;border-rad
 button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
 button.wide{width:100%}button:disabled{opacity:.4}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.between{justify-content:space-between}
-.opts{display:grid;gap:8px;margin:10px 0}.opt{background:#0f1422;border:1px solid var(--line);color:var(--text);text-align:left;font-weight:500}
-.opt.on{border-color:var(--accent);background:#18223a}
-input[type=number],input[type=text]{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0f1422;color:var(--text)}
-.bar{height:8px;background:#0f1422;border-radius:6px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+.opts{display:grid;gap:8px;margin:10px 0}.opt{background:var(--field);border:1px solid var(--line);color:var(--text);text-align:left;font-weight:500}
+.opt.on{border-color:var(--accent);background:var(--sel)}
+input[type=number],input[type=text]{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--text)}
+.bar{height:8px;background:var(--field);border-radius:6px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
 .rank{font-size:40px;font-weight:800;line-height:1;color:var(--accent)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.stats b{display:block;font-size:22px}
 .set{display:grid;grid-template-columns:28px 1fr 1fr 84px;gap:6px;align-items:center;margin:6px 0}
 .set.done input{border-color:var(--good)}.set button{padding:10px 6px}
 .set.done button{background:var(--good)}
-.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:#0f1422;border:1px solid var(--line);color:var(--dim);margin-right:4px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:var(--field);border:1px solid var(--line);color:var(--dim);margin-right:4px}
 .note{border-left:3px solid var(--warn);padding-left:10px}
 .big{font-size:96px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;margin:8px 0}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-top:8px;font-size:13px}
@@ -42,38 +42,42 @@ input[type=number],input[type=text]{font:inherit;width:100%;padding:10px;border-
 .weeks{display:flex;align-items:flex-end;gap:6px;height:84px;margin-top:8px}.weeks i{flex:1;background:var(--line);border-radius:4px}.weeks i.ok{background:var(--good)}
 a{color:var(--accent)}
 .fig{width:100%;max-width:250px;height:auto;display:block;margin:4px auto}
-.thumb{width:52px;height:44px;flex:0 0 52px;background:#0f1422;border-radius:8px}
+.thumb{width:52px;height:44px;flex:0 0 52px;background:var(--field);border-radius:8px}
 .qi{display:flex;gap:10px;align-items:center;margin:6px 0}.qi>div{flex:1}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{background:#0f1422;border:1px solid var(--line);color:var(--text);font-weight:500;padding:7px 11px;border-radius:18px;font-size:14px}
-.chip.on{border-color:var(--accent);background:#18223a;color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{background:var(--field);border:1px solid var(--line);color:var(--text);font-weight:500;padding:7px 11px;border-radius:18px;font-size:14px}
+.chip.on{border-color:var(--accent);background:var(--sel);color:var(--accent)}
 .figbox{cursor:pointer}.seg{display:flex;gap:6px}.seg button{flex:1;padding:8px 6px;font-size:14px}
-/* ---------- HUD theme: cool sci-fi interface, trapezoid bars, cut corners, slanted controls ---------- */
-:root{--bg:#060a12;--card:#0d1420;--line:#1c2a3d;--text:#eef6ff;--dim:#7f93ad;--accent:#8fe3ff;--good:#7cf0c4;--hud:#0a1019}
-body{background:radial-gradient(900px 420px at 50% -160px,#13263b 0%,var(--bg) 70%),var(--bg);
-  background-image:radial-gradient(900px 420px at 50% -160px,#13263b 0%,transparent 70%),linear-gradient(rgba(143,227,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(143,227,255,.035) 1px,transparent 1px);
-  background-size:auto,28px 28px,28px 28px}
-h1,h3{letter-spacing:.03em}
-.card{border-radius:0;border:0;background:linear-gradient(160deg,#101a29,#0b111b);
-  clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);position:relative}
-.card::before{content:'';position:absolute;left:16px;top:0;width:56px;height:2px;background:var(--accent);opacity:.8}
-.card::after{content:'';position:absolute;right:0;bottom:16px;width:2px;height:28px;background:var(--accent);opacity:.35}
-/* trapezoid progress pill, segmented like a gauge */
-.bar{height:12px;border-radius:0;background:repeating-linear-gradient(90deg,#132035 0 9px,transparent 9px 12px);
-  clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
-.bar>i{background:repeating-linear-gradient(90deg,var(--accent) 0 9px,transparent 9px 12px);box-shadow:0 0 12px var(--accent)}
-.weeks i{border-radius:0;clip-path:polygon(0 5px,100% 0,100% 100%,0 100%)}
-button{border-radius:0;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);letter-spacing:.03em;padding:12px 20px}
-button.ghost{border:0;background:var(--hud);color:var(--accent)}
-.opt{border:0;background:var(--hud);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}.opt.on{background:#14283d;box-shadow:inset 3px 0 var(--accent)}
-.chip{border:0;border-radius:0;background:var(--hud);clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);padding:7px 14px}
-.chip.on{background:#14283d;color:var(--accent)}
-input[type=number],input[type=text],select,input[type=time]{border-radius:0!important}
-.rank{width:58px;height:64px;display:flex;align-items:center;justify-content:center;margin:0 auto;font-size:32px;background:linear-gradient(180deg,#14283d,#0b1522);
-  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);text-shadow:0 0 12px var(--accent)}
-.big,.stats b{font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(143,227,255,.35)}
-.thumb{border-radius:0;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
-.cal span{border-radius:0}
-.xpgain{font-size:40px;font-weight:800;line-height:1;color:var(--accent);text-shadow:0 0 14px var(--accent)}
+/* ---------- Lunar theme: clean, quiet, futuristic. Dark and light; follows the phone unless set in Settings. ---------- */
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(fonts/barlow-400.woff2) format('woff2')}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fonts/barlow-600.woff2) format('woff2')}
+@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(fonts/barlow-700.woff2) format('woff2')}
+:root{--bg:#03060a;--card:#0a1118;--field:#0e1720;--line:#16222d;--text:#e8f4f8;--dim:#8aa3ad;--accent:#5ee0ff;--ink:#03060a;--good:#6ee7b7;--warn:#f5c26b;--bad:#ff8f8f;
+  --sel:#0f2430;--fig-far:#4d6b78;--fig-prop:#22313c;color-scheme:dark}
+:root[data-theme=light]{--bg:#eef3f5;--card:#ffffff;--field:#f2f6f8;--line:#d8e2e7;--text:#0b1820;--dim:#5a707a;--accent:#0a8fb0;--ink:#ffffff;--good:#0f9f6e;--warn:#b7791f;--bad:#c53030;
+  --sel:#e1f3f8;--fig-far:#9fb3bc;--fig-prop:#d3dde2;color-scheme:light}
+html,body{font-family:Bahnschrift,Barlow,"Segoe UI",system-ui,sans-serif}
+body{background:var(--bg)}
+h1{font-weight:600;letter-spacing:.02em}h2,h3{font-weight:600}
+.dim.small{letter-spacing:.02em}
+.card{border-radius:0;border:1px solid var(--line);background:var(--card);
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+/* trapezoid progress pill, quietly segmented */
+.bar{height:10px;border-radius:0;background:var(--field);clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.bar>i{background:repeating-linear-gradient(90deg,var(--accent) 0 10px,transparent 10px 12px)}
+.weeks i{border-radius:0;background:var(--line);clip-path:polygon(0 4px,100% 0,100% 100%,0 100%)}.weeks i.ok{background:var(--good)}
+button{border-radius:0;color:var(--ink);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);padding:12px 18px}
+button.ghost{border:0;background:var(--field);color:var(--accent)}
+.opt{border:0;background:var(--field);color:var(--text);clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}.opt.on{background:var(--sel);box-shadow:inset 3px 0 var(--accent)}
+.chip{border:0;border-radius:0;background:var(--field);color:var(--text);clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);padding:7px 13px}
+.chip.on{background:var(--sel);color:var(--accent)}
+input[type=number],input[type=text],input[type=time],select{border-radius:0!important;background:var(--field)!important;color:var(--text)!important;border:1px solid var(--line)!important}
+.rank{width:54px;height:60px;display:flex;align-items:center;justify-content:center;margin:0 auto;font-size:28px;background:var(--field);
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.big,.stats b{font-variant-numeric:tabular-nums;font-weight:600}
+.thumb{border-radius:0;background:var(--field)}
+.cal span{border-radius:0}.cal .hit{color:var(--ink)}
+.xpgain{font-size:40px;font-weight:700;line-height:1;color:var(--accent)}
+.note{border-left:0;box-shadow:inset 3px 0 var(--warn)}
 </style>
 <script src="figures.js"></script>
 </head>
@@ -198,7 +202,8 @@ const DAYS = {
 const GOALS = {fat:{n:'Lose fat',r:[10,15],w:[10,15],rest:45},muscle:{n:'Build muscle',r:[8,12],w:[8,12],rest:75},
   strong:{n:'Get stronger',r:[6,10],w:[5,8],rest:120},general:{n:'General fitness',r:[8,12],w:[8,12],rest:60}};
 const TIME_RANGE = [20,45];
-const RANKS = [[30,'S'],[20,'A'],[15,'B'],[10,'C'],[5,'D'],[1,'E']];
+const RANKS = [[50,'SSS'],[40,'SS'],[30,'S'],[20,'A'],[15,'B'],[10,'C'],[5,'D'],[1,'E']];
+const RANK_COLOR={E:'#9aa7b8',D:'#7cf0c4',C:'#8fe3ff',B:'#7aa8ff',A:'#b58cff',S:'#ffd27a',SS:'#ff9f5a',SSS:'#ff6b8b'};
 
 // ---------- state ----------
 const KEY='levelup.v1';
@@ -208,7 +213,8 @@ const post=m=>{try{NATIVE&&NATIVE.postMessage(m)}catch(e){}};
 let S = load();
 if(S){S.tgts=S.tgts||{};if(S.voice===undefined)S.voice=true}
 function load(){if(NATIVE&&window.NATIVE_STATE!==undefined)return window.NATIVE_STATE;try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
-function save(){const j=JSON.stringify(S);localStorage.setItem(KEY,j);post({type:'store',data:j})}
+function save(){S.updatedAt=Math.max(Date.now(),(S.updatedAt||0)+1);  // never older than what we last had, even if another phone's clock runs ahead
+  const j=JSON.stringify(S);localStorage.setItem(KEY,j);post({type:'store',data:j});syncSoon()}
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;  // local date, not UTC
 const today=()=>ymd(new Date());
 const daysBetween=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
@@ -264,6 +270,7 @@ function buildSession(dayKey,f=todayFocus()){
   const seen=new Set(),sets=setsFor()+(f.mode==='only'&&slots.length<3?1:0);
   const items=slots.map(slot=>({slot,id:exFor(slot)})).filter(x=>!seen.has(x.id)&&seen.add(x.id)).map(({slot,id})=>({slot,id,
     sets:Array.from({length:sets},()=>({reps:tgt(id),plan:tgt(id),kg:S.weight[id]??'',done:false}))}));
+  applyAug(items,f);
   const title=fs.length?(f.mode==='only'?focusName(f):`${day.n} + ${focusName(f)}`):day.n;
   return {day:dayKey,title,mode:fs.length?f.mode:'plan',date:today(),items:warmCool(items)};
 }
@@ -392,12 +399,14 @@ function finishSetup(){
 }
 
 function home(){
+  const claimed=S.history?claimQuests():[];if(claimed.length){newBadges();save()}
   const L=levelInfo(),w=weekStats(),st=stats(),dayN=daysBetween(S.start,today())+1;
   const testDue=daysBetween(S.lastTest,today())>=28;
   const dk=nextDay(),f=todayFocus(),preview=buildSession(dk,f);
   app.innerHTML=`
   <div class="row between"><div><h1>Level ${L.l}</h1><p class="dim small">${L.xp} / ${L.need} XP to level ${L.l+1}</p></div>
-  <div style="flex:0;text-align:center"><div class="rank">${rankOf(L.l)}</div><div class="dim small">rank</div></div></div>
+  <div style="flex:0;text-align:center"><div class="rank" style="color:${RANK_COLOR[rankOf(L.l)]}">${rankOf(L.l)}</div><div class="dim small">rank</div></div></div>
+  ${claimed.map(q=>`<div class="card"><h3>${h(q)}</h3></div>`).join('')}
   <div class="bar"><i style="width:${100*L.xp/L.need}%"></i></div>
   ${S.profile.health==='yes'?`<div class="card note small">You said a doctor limited your exercise or you get chest pain or dizziness. Check with a doctor before hard sessions, and stop if you feel any of that.</div>`:''}
   <div class="card"><div class="row between"><h3>Fit by ${new Date(S.target).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}</h3><span class="dim small">day ${dayN} of 365</span></div>
@@ -408,6 +417,7 @@ function home(){
   <div class="card stats"><div><b>${st.str}</b><span class="dim small">Strength</span></div><div><b>${st.legs}</b><span class="dim small">Legs</span></div><div><b>${st.end}</b><span class="dim small">Endurance</span></div></div>
   ${backupDue()?`<div class="card note"><h3>Back up your progress</h3><p class="dim small">${S.lastBackup?'Last backup '+S.lastBackup+'.':'No backup yet.'} Your progress lives on this phone. Save a copy to iCloud Drive: tap below, then Save to Files.</p><button class="wide" id="bk">Back up now</button></div>`:''}
   ${testDue?`<div class="card"><h2>Test day</h2><p class="dim">Four weeks since your last test. Max reps and a plank hold, worth 200 XP, plus 50 for each record you beat.</p><button class="wide" id="test">Start test</button></div>`:''}
+  ${questCards()}
   ${!bodyKg()?`<div class="card note small"><h3>Add your weight</h3><p class="dim">Calorie counts use 70 kg until you add yours (Progress, Body).</p></div>`:''}
   <div class="card"><div class="row between"><h3>Today's focus</h3><span class="dim small">${f.areas.length?'':'balanced plan'}</span></div>
   <div class="chips">${Object.entries(AREAS).map(([k,v])=>`<button class="chip${f.areas.includes(k)?' on':''}" data-area="${k}">${v.n}</button>`).join('')}</div>
@@ -421,6 +431,7 @@ function home(){
   <button class="wide" id="go" style="margin-top:8px">Start workout</button></div>
   <div class="row"><button class="ghost" id="hist">Progress</button><button class="ghost" id="settings">Settings</button></div>`;
   $('#go').onclick=()=>session(buildSession(dk,f));
+  app.querySelectorAll('[data-aug]').forEach(b=>b.onclick=()=>{S.aug={week:wk(),id:b.dataset.aug};save();home()});
   const setF=g=>{S.today={...f,...g,date:today()};save();home()};
   app.querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{const a=b.dataset.area,s=new Set(f.areas);s.has(a)?s.delete(a):s.add(a);setF({areas:[...s]})});
   app.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setF({mode:b.dataset.mode}));
@@ -433,6 +444,19 @@ function home(){
 }
 // Estimates walk the same steps the guided workout runs: timed moves by their seconds, reps at about 3 s each.
 const workSec=(s,st)=>{const it=s.items[st.i],r=+it.sets[st.j].reps;return EX[it.id].t==='time'?r:r*3};
+// Home: main quest, this week's side quests and the augment card.
+function questCards(){
+  const c=CHAPTERS[S.chapter||0],A=activeAug(),pct=(v,t)=>Math.min(100,100*v/t);
+  const main=c?(()=>{const[v,t]=c.p();return `<div class="card"><p class="dim small">Main quest · Chapter ${(S.chapter||0)+1} of ${CHAPTERS.length}</p><h3>${h(c.n)}</h3>
+    <p class="small dim">${h(c.d)}</p><div class="bar" style="margin-top:8px"><i style="width:${pct(v,t)}%"></i></div><p class="dim small">${Math.min(v,t).toLocaleString()} / ${t.toLocaleString()}</p></div>`})()
+    :`<div class="card"><h3>Questline complete</h3><p class="dim small">Every chapter done. Legend.</p></div>`;
+  const side=`<div class="card"><div class="row between"><h3>Side quests</h3><span class="dim small">new every Monday · 75 XP each</span></div>
+    ${sideQuests().map(q=>`<div class="side" style="margin-top:10px"><div class="row between small"><span>${q.done?'✓ ':''}${h(q.name)}</span><span class="dim" style="flex:0;white-space:nowrap">${q.p} / ${q.t}</span></div>
+    <div class="bar" style="height:8px;margin-top:4px"><i style="width:${pct(q.p,q.t)}%;${q.done?'background:repeating-linear-gradient(90deg,var(--good) 0 9px,transparent 9px 12px)':''}"></i></div></div>`).join('')}</div>`;
+  const aug=A?`<div class="card"><p class="dim small">Augment active · until Sunday</p><h3>${h(A.n)}</h3><p class="small"><span style="color:var(--good)">▲ ${h(A.buff)}</span> &nbsp; <span style="color:var(--warn)">▼ ${h(A.cost)}</span></p></div>`
+    :`<div class="card"><h3>Choose this week's augment</h3><p class="dim small">A buff for a cost you take on. Lasts until Sunday.</p><div class="opts">${augOffers().map(k=>`<button class="opt" data-aug="${k}"><b>${h(AUGS[k].n)}</b><br><span class="small" style="color:var(--good)">▲ ${h(AUGS[k].buff)}</span> &nbsp;<span class="small" style="color:var(--warn)">▼ ${h(AUGS[k].cost)}</span></button>`).join('')}</div></div>`;
+  return main+aug+side;
+}
 // This week's calories against last week's: something to beat.
 function weekBeat(){
   const w=weekKey(today()),d=new Date(w+'T00:00');d.setDate(d.getDate()-7);const lw=ymd(d);
@@ -594,15 +618,20 @@ function finish(){
     mainItems(s).forEach(it=>{const n=progress(it);if(n)notes.push(n)});
     if(s.mode!=='only')S.rot++;      // a focus-only day doesn't use up a plan day
   }
+  const A=!s.test?activeAug():null;if(A)xp=Math.round(xp*A.xp);
+  if(s.bonus)S.bonusDates=[...(S.bonusDates||[]),today()];
   S.xp+=xp;const rec={...s,xp,minutes:Math.round(s.secs/60),kcal:Math.round(s.kcal||0)};delete rec.steps;
   const prev=S.history[S.history.length-1];
   if(s.bonus&&prev&&prev.date===s.date){prev.items.push(...rec.items);prev.xp+=xp;prev.kcal=(prev.kcal||0)+rec.kcal;prev.minutes=(prev.minutes||0)+rec.minutes}  // a bonus round joins today's workout
   else S.history.push(rec);
-  const earned=newBadges(),bonus=!s.test&&!s.bonus?suggestBonus(s):null;delete S.draft;save();keepAwake(false);
+  const quests=claimQuests(),earned=newBadges(),bonus=!s.test&&!s.bonus?suggestBonus(s):null;delete S.draft;save();keepAwake(false);
   const after=levelInfo().l;after>before?cue('lvl',after):cue('done');
   app.innerHTML=`<h1>${s.bonus?'Bonus round complete':'Workout complete'}</h1><div class="card"><div class="xpgain">+${xp} XP</div><p class="dim">${mmss(s.secs)} · ${sets.length} sets · about ${Math.round(s.kcal||0)} kcal</p>
-  ${after>before?`<h2 style="margin-top:12px">Level ${after}${rankOf(after)!==rankOf(before)?` · Rank ${rankOf(after)}`:''}</h2>`:''}
+  ${A?`<p class="small">Augment ${h(A.n)}: XP ×${A.xp}</p>`:''}
+  ${after>before?`<h2 style="margin-top:12px">Level ${after}</h2>`:''}
   ${notes.map(n=>`<p>${h(n)}</p>`).join('')||'<p class="dim">Same exercises next time. Keep going.</p>'}</div>
+  ${rankOf(levelInfo().l)!==rankOf(before)?`<div class="card" style="text-align:center"><p class="dim small">RANK UP</p><div class="rank" style="color:${RANK_COLOR[rankOf(levelInfo().l)]}">${rankOf(levelInfo().l)}</div><p class="dim small">You are now rank ${rankOf(levelInfo().l)}.</p></div>`:''}
+  ${quests.map(q=>`<div class="card"><h3>${h(q)}</h3></div>`).join('')}
   ${earned.map(b=>`<div class="card"><h2>★ ${h(b.n)}</h2><p class="dim small">Achievement unlocked: ${h(b.d)}.</p></div>`).join('')}
   ${bonus?`<div class="card"><p class="dim small">Bonus round</p><h2>${h(bonus.ask)}</h2><p class="dim small">${h(bonus.why)} Counts toward today's workout.</p>
     <div class="row"><button id="bonusYes">Yes, add it</button><button class="ghost" id="bonusNo">Not today</button></div></div>`:''}
@@ -660,6 +689,9 @@ function progressView(){
   app.innerHTML=`<div class="row between"><h1>Progress</h1><button class="ghost" style="flex:0" id="back">Back</button></div>
   <div class="card stats"><div><b>${H.length}</b><span class="dim small">Workouts</span></div><div><b>${mins}</b><span class="dim small">Minutes</span></div><div><b>${weekStats().streak}</b><span class="dim small">Weeks on target</span></div></div>
   ${kcalLog()}
+  <div class="card"><h3>Rank tiers</h3><div class="chips">${RANKS.slice().reverse().map(([lv,r])=>`<span class="chip${rankOf(levelInfo().l)===r?' on':''}">${rankTag(r)} <span class="dim small">lv ${lv}</span></span>`).join('')}</div>
+  <p class="dim small">${(()=>{const nx=RANKS.slice().reverse().find(([lv])=>lv>levelInfo().l);return nx?`Next: rank ${nx[1]} at level ${nx[0]}.`:'Top rank reached.'})()}</p></div>
+  <div class="card"><h3>Lifetime</h3>${(()=>{const L=lifetime();return `<div class="stats" style="grid-template-columns:repeat(4,1fr)"><div><b>${L.push}</b><span class="dim small">Push-ups</span></div><div><b>${L.legs}</b><span class="dim small">Leg reps</span></div><div><b>${L.reps}</b><span class="dim small">All reps</span></div><div><b>${Math.round(L.core/60)}</b><span class="dim small">Hold min</span></div></div>`})()}</div>
   <div class="card"><h3>Achievements</h3><div class="chips">${BADGES.map(b=>`<span class="chip${S.badges&&S.badges[b.id]?' on':''}" title="${h(b.d)}">${S.badges&&S.badges[b.id]?'★':'☆'} ${h(b.n)}</span>`).join('')}</div>
   <p class="dim small">${Object.keys(S.badges||{}).length} of ${BADGES.length} earned.</p></div>
   <div class="card"><h3>Body</h3>${weightChart(W)}
@@ -721,6 +753,90 @@ const BADGES=[
   {id:'long',n:'45 minutes',d:'One workout of 45 minutes or more',ok:()=>S.history.some(r=>(r.minutes||0)>=45)},
   {id:'big',n:'300 kcal day',d:'Burn 300 kcal in one workout',ok:()=>S.history.some(r=>(r.kcal||0)>=300)},
 ];
+// Lifetime totals from every finished set (warm-up and cool-down left out).
+function lifetime(){
+  const L={push:0,legs:0,reps:0,core:0,sets:0};
+  S.history.forEach(r=>r.items.forEach(it=>{if(it.kind)return;const e=EX[it.id];it.sets.filter(x=>x.done).forEach(x=>{
+    const v=+x.reps||0;L.sets++;
+    if(e.t==='time'){if(['core','abs'].includes(it.slot))L.core+=v}
+    else{L.reps+=v;if(['push','chest'].includes(it.slot))L.push+=v;if(it.slot==='legs')L.legs+=v}})}));
+  return L;
+}
+[['push','push-ups',[100,500,1000,5000]],['legs','leg reps',[100,500,1000,5000]],['reps','total reps',[1000,5000,10000,50000]]].forEach(([k,u,T])=>
+  T.forEach(n=>BADGES.push({id:`${k}${n}`,n:`${n.toLocaleString()} ${u}`,d:`Do ${n.toLocaleString()} ${u} in total`,ok:()=>lifetime()[k]>=n})));
+[5,30,60].forEach(m=>BADGES.push({id:`core${m}`,n:`${m} min of holds`,d:`Hold core moves for ${m} minutes in total`,ok:()=>lifetime().core>=m*60}));
+
+// ---------- quests ----------
+// Main questline: chapters in order, each a real milestone. Side quests: 3 new ones every Monday.
+const wk=()=>weekKey(today()),inWeek=r=>weekKey(r.date)===wk(),wHist=()=>S.history.filter(inWeek);
+const setSum=(r,ok)=>r.items.filter(i=>!i.kind&&ok(i)).reduce((a,i)=>a+i.sets.filter(x=>x.done).reduce((b,x)=>b+(+x.reps||0),0),0);
+const slotReps=(r,sl)=>setSum(r,i=>sl.includes(i.slot)&&EX[i.id].t!=='time');
+const coreSecs=r=>setSum(r,i=>['core','abs'].includes(i.slot)&&EX[i.id].t==='time');
+const withSlots=(r,sl)=>r.items.some(i=>!i.kind&&sl.includes(i.slot));
+const CHAPTERS=[
+  {n:'Awakening',d:'Finish 3 workouts',p:()=>[S.history.length,3]},
+  {n:'Steady Steps',d:'Hit your weekly target 2 weeks in a row',p:()=>[weekStats().streak,2]},
+  {n:'Fuel the Fire',d:'Burn 2,000 kcal in total',p:()=>[kcalSum(()=>true),2000]},
+  {n:'Core Forged',d:'Finish 10 workouts with abs or core work',p:()=>[S.history.filter(r=>withSlots(r,['abs','core'])).length,10]},
+  {n:'Rising Power',d:'Reach level 10 (rank C)',p:()=>[levelInfo().l,10]},
+  {n:'One Kilogram',d:'Burn 7,700 kcal, about 1 kg of fat',p:()=>[kcalSum(()=>true),KCAL_PER_KG_FAT]},
+  {n:'Unbroken',d:'Hit your weekly target 6 weeks in a row',p:()=>[weekStats().streak,6]},
+  {n:'Half a Hundred',d:'Finish 50 workouts',p:()=>[S.history.length,50]},
+  {n:'Elite',d:'Reach level 20 (rank A)',p:()=>[levelInfo().l,20]},
+  {n:'Transformation',d:'Burn 38,500 kcal, about 5 kg of fat',p:()=>[kcalSum(()=>true),38500]},
+];
+const SIDE=[
+  {id:'legs',n:t=>`Do ${t} leg reps (squats, lunges)`,t:[60,100,160],p:()=>wHist().reduce((a,r)=>a+slotReps(r,['legs']),0)},
+  {id:'push',n:t=>`Do ${t} push-up reps`,t:[40,80,140],p:()=>wHist().reduce((a,r)=>a+slotReps(r,['push','chest']),0)},
+  {id:'kcal',n:t=>`Burn ${t} kcal this week`,t:[300,600,900],p:()=>wHist().reduce((a,r)=>a+(r.kcal||0),0)},
+  {id:'abs',n:t=>`Train abs or core in ${t} workouts`,t:[2,2,3],p:()=>wHist().filter(r=>withSlots(r,['abs','core'])).length},
+  {id:'bonus',n:()=>'Finish a bonus round',t:[1,1,1],p:()=>(S.bonusDates||[]).filter(d=>weekKey(d)===wk()).length},
+  {id:'weigh',n:()=>'Log your weight',t:[1,1,1],p:()=>(S.bw||[]).filter(x=>weekKey(x.date)===wk()).length},
+  {id:'long',n:t=>`One workout of ${t}+ minutes`,t:[20,30,40],p:()=>Math.max(0,...wHist().map(r=>r.minutes||0))},
+  {id:'hold',n:t=>`Hold core moves for ${t} s in total`,t:[90,180,300],p:()=>wHist().reduce((a,r)=>a+coreSecs(r),0)},
+  {id:'days',n:t=>`Train on ${t} different days`,t:[2,3,4],p:()=>new Set(wHist().map(r=>r.date)).size},
+];
+// Same week, same picks: a small seeded shuffle keyed on the week's date.
+function seeded(str){let x=[...str].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);return()=>(x=(x*1103515245+12345)>>>0)/4294967296}
+function pick(list,n,key){const r=seeded(key);return list.map(v=>[r(),v]).sort((a,b)=>a[0]-b[0]).slice(0,n).map(x=>x[1])}
+function sideQuests(){
+  if(!S.side||S.side.week!==wk()){
+    const tier=Math.min(2,Math.floor((levelInfo().l-1)/7)),must=S.profile.main==='belly'?['kcal']:[];
+    const rest=pick(SIDE.filter(q=>!must.includes(q.id)),3-must.length,wk());
+    S.side={week:wk(),list:[...SIDE.filter(q=>must.includes(q.id)),...rest].map(q=>({id:q.id,t:Math.min(q.t[tier],q.id==='days'?S.profile.days:1e9),done:false}))};save();
+  }
+  return S.side.list.map(x=>{const q=SIDE.find(y=>y.id===x.id);return{...x,name:q.n(x.t),p:Math.min(x.t,q.p())}});
+}
+// Pays out finished quests: 75 XP per side quest, more for each main chapter. Returns lines to show.
+function claimQuests(){
+  const out=[];
+  sideQuests().forEach(q=>{if(!q.done&&q.p>=q.t){S.side.list.find(x=>x.id===q.id).done=true;S.xp+=75;out.push(`Side quest complete: ${q.name} (+75 XP)`)}});
+  for(let c=CHAPTERS[S.chapter||0];c;c=CHAPTERS[S.chapter||0]){const[v,t]=c.p();if(v<t)break;const xp=150+50*(S.chapter||0);S.xp+=xp;out.push(`Main quest complete: Chapter ${(S.chapter||0)+1}, ${c.n} (+${xp} XP)`);S.chapter=(S.chapter||0)+1}
+  return out;
+}
+
+// ---------- augments ----------
+// Pick one card a week: a buff (more XP) for a cost you choose to take on. Never a penalty for resting.
+const AUGS={
+  second_wind:{n:'Second Wind',buff:'+30% XP',cost:'+1 set on your last exercise',xp:1.3},
+  cardio_engine:{n:'Cardio Engine',buff:'+25% XP',cost:'2-minute cardio finisher every workout',xp:1.25},
+  overdrive:{n:'Overdrive',buff:'+50% XP',cost:'+2 reps (or +10 s) on every set',xp:1.5},
+  focus_lens:{n:'Focus Lens',buff:'+20% XP',cost:'+1 set on your focus-area exercises',xp:1.2},
+  slow_burn:{n:'Slow Burn',buff:'+20% XP',cost:'Lower every rep slowly, 3 seconds down',xp:1.2},
+  steady:{n:'Steady',buff:'+10% XP',cost:'No extra work',xp:1.1},
+};
+const activeAug=()=>S.aug&&S.aug.week===wk()?{id:S.aug.id,...AUGS[S.aug.id]}:null;
+const augOffers=()=>pick(Object.keys(AUGS),3,'aug'+wk());
+function applyAug(items,f){
+  const A=activeAug();if(!A||!items.length)return;
+  const one=it=>it.sets.push({...it.sets[0],done:false});
+  if(A.id==='second_wind')one(items[items.length-1]);
+  if(A.id==='focus_lens'){const sl=f.areas.flatMap(a=>AREAS[a].s);items.filter(it=>sl.includes(it.slot)).forEach(one)}
+  if(A.id==='overdrive')items.forEach(it=>it.sets.forEach(x=>{const d=EX[it.id].t==='time'?10:2;x.reps+=d;x.plan+=d}));
+  if(A.id==='cardio_engine'){const id=exFor('cardio');if(id&&!items.some(i=>i.id===id))items.push(bonusItem(id,2,'cardio',60))}
+}
+const rankTag=r=>`<span style="color:${RANK_COLOR[r]};font-weight:800">${r}</span>`;
+
 // Marks newly earned badges and returns them, for the workout-complete screen.
 function newBadges(){S.badges=S.badges||{};return BADGES.filter(b=>!S.badges[b.id]&&b.ok()).map(b=>{S.badges[b.id]=today();return b})}
 
@@ -730,7 +846,7 @@ function weightChart(W){
   const ks=W.map(x=>x.kg),lo=Math.min(...ks)-1,hi=Math.max(...ks)+1,X=i=>8+i*(284/(W.length-1)),Y=k=>8+64*(hi-k)/(hi-lo);
   return `<svg viewBox="0 0 300 92" style="width:100%;margin-top:8px"><polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="${W.map((x,i)=>X(i).toFixed(1)+','+Y(x.kg).toFixed(1)).join(' ')}"/>
     ${W.map((x,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(x.kg).toFixed(1)}" r="3" fill="var(--accent)"/>`).join('')}
-    <text x="8" y="88" fill="#8b95ab" font-size="10">${W[0].date}</text><text x="292" y="88" fill="#8b95ab" font-size="10" text-anchor="end">${W[W.length-1].date}</text></svg>`;
+    <text x="8" y="88" fill="var(--dim)" font-size="10">${W[0].date}</text><text x="292" y="88" fill="var(--dim)" font-size="10" text-anchor="end">${W[W.length-1].date}</text></svg>`;
 }
 
 // ---------- backup ----------
@@ -767,17 +883,23 @@ function settings(){
   <button class="ghost wide" id="redo">Answer the questions again</button>
   <p class="dim">Keeps your XP and history. Your levels are set again from your new answers.</p></div>
   <div class="card small"><h3>Focus</h3><p class="dim">Main focus, in every workout:</p>
-  <select id="mainsel" style="width:100%;padding:10px;border-radius:10px;background:#0f1422;color:var(--text);border:1px solid var(--line);font:inherit">${Object.entries(MAIN).map(([k,v])=>`<option value="${k}"${(p.main||'whole')===k?' selected':''}>${h(v.n)}</option>`).join('')}</select>
+  <select id="mainsel" style="width:100%;padding:10px;border-radius:10px;background:var(--field);color:var(--text);border:1px solid var(--line);font:inherit">${Object.entries(MAIN).map(([k,v])=>`<option value="${k}"${(p.main||'whole')===k?' selected':''}>${h(v.n)}</option>`).join('')}</select>
   <p class="dim" style="margin-top:10px">Other areas, mixed in one per workout. Add or remove any time:</p>
   <div class="chips">${Object.entries(AREAS).map(([k,v])=>`<button class="chip${(p.extras||[]).includes(k)?' on':''}" data-extra="${k}">${v.n}</button>`).join('')}</div>
   ${p.main==='belly'?'<p class="dim">Belly fat comes off as your overall body fat drops: core work, cardio and full-body training, with a little less food. Ab exercises alone do not burn belly fat.</p>':''}
   <button class="ghost wide" id="fspd" style="margin-top:6px">Figure speed: ${figSpeed()}×</button>
   <button class="ghost wide" id="warm" style="margin-top:6px">Warm-up and cool-down: ${S.warm===false?'off':'on'}</button></div>
+  <div class="card small"><h3>Look</h3><button class="ghost wide" id="theme" style="margin-top:6px">Theme: ${({auto:'Auto (follows your phone)',dark:'Dark',light:'Light'})[S.theme||'auto']}</button></div>
+  <div class="card small"><h3>Sync</h3><p class="dim">Keeps an encrypted copy in a secret gist in your own GitHub account, so a new phone or a lost phone loses nothing. Syncs on open, after everything you finish, and every hour while the app is open.</p>
+  <p id="syncst">${h(syncStatus())}</p>
+  ${syncCfg().token?`<div class="row"><button id="syncnow">Sync now</button><button class="ghost" id="syncoff">Disconnect</button></div>`
+  :`<p class="dim">1. <a href="https://github.com/settings/tokens/new?scopes=gist&description=Level%20Up%20sync" target="_blank">Make a GitHub token</a> with only the "gist" box ticked. 2. Paste it here.</p>
+  <div class="row"><input type="text" id="tok" placeholder="ghp_..." autocomplete="off" autocapitalize="off" spellcheck="false"><button id="syncon" style="flex:0">Connect</button></div>`}</div>
   <div class="card small"><h3>Daily reminder</h3><p class="dim">Adds a repeating Level Up event with an alert to your iPhone Calendar.</p>
-  <div class="row"><input type="time" id="rtime" value="${S.remindAt||'18:00'}" style="font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0f1422;color:var(--text)"><button id="remind">Add to Calendar</button></div></div>
+  <div class="row"><input type="time" id="rtime" value="${S.remindAt||'18:00'}" style="font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--text)"><button id="remind">Add to Calendar</button></div></div>
   <div class="card small"><h3>Voice coach</h3><button class="ghost wide" id="voice" style="margin:8px 0">Voice cues: ${S.voice===false?'off':'on'}</button>
   <div class="opts">${Object.entries(STYLES).map(([k,v])=>`<button class="opt${(S.style||'coach')===k?' on':''}" data-style="${k}">${v.n} <span class="dim small">· ${v.d}</span></button>`).join('')}</div>
-  <p class="dim">Voice</p><select id="vsel" style="width:100%;padding:10px;border-radius:10px;background:#0f1422;color:var(--text);border:1px solid var(--line);font:inherit">${enVoices().map(v=>`<option value="${h(v.voiceURI)}"${voicePick()&&voicePick().voiceURI===v.voiceURI?' selected':''}>${h(v.name)}${FEMALE.test(v.name)?' (female)':''}</option>`).join('')||'<option>Phone default</option>'}</select>
+  <p class="dim">Voice</p><select id="vsel" style="width:100%;padding:10px;border-radius:10px;background:var(--field);color:var(--text);border:1px solid var(--line);font:inherit">${enVoices().map(v=>`<option value="${h(v.voiceURI)}"${voicePick()&&voicePick().voiceURI===v.voiceURI?' selected':''}>${h(v.name)}${FEMALE.test(v.name)?' (female)':''}</option>`).join('')||'<option>Phone default</option>'}</select>
   <button class="wide" id="vtest" style="margin-top:8px">Test voice</button>
   <p class="dim">More voices: iPhone Settings, Accessibility, Spoken Content, Voices, English (and Japanese for the anime cheers). Download any, then reopen this page.</p></div>
   <div class="card small"><h3>Backup</h3><p class="dim">Progress saves after every set, on this phone. Deleting the app icon or losing the phone loses it, so save a backup to iCloud Drive (Save backup, then Save to Files). ${S.lastBackup?'Last backup: '+S.lastBackup+'.':'No backup yet.'}</p>
@@ -790,6 +912,11 @@ function settings(){
   $('#mainsel').onchange=e=>{p.main=e.target.value;delete S.today;save();settings()};
   app.querySelectorAll('[data-extra]').forEach(b=>b.onclick=()=>{const a=b.dataset.extra,x=new Set(p.extras||[]);x.has(a)?x.delete(a):x.add(a);p.extras=[...x];delete S.today;save();settings()});
   $('#fspd').onclick=()=>{nextSpeed();settings()};
+  $('#theme').onclick=()=>{S.theme=THEMES[(THEMES.indexOf(S.theme||'auto')+1)%3];save();applyTheme();settings()};
+  const on2=(i,f)=>{const b=$(i);if(b)b.onclick=f};
+  on2('#syncon',async()=>{const t=$('#tok').value;if(!t.trim())return;$('#syncst').textContent='Connecting...';await syncConnect(t).catch(e=>setSync({token:null,error:String(e.message||e)}));settings()});
+  on2('#syncnow',async()=>{$('#syncst').textContent='Syncing...';await syncNow(true);settings()});
+  on2('#syncoff',()=>{if(confirm('Stop syncing on this phone? The copy on GitHub stays.')){localStorage.removeItem(SKEY);settings()}});
   $('#warm').onclick=()=>{S.warm=S.warm===false;save();settings()};
   $('#remind').onclick=()=>{S.remindAt=$('#rtime').value||'18:00';save();reminder(S.remindAt)};
   app.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{S.style=b.dataset.style;save();settings();cue('ready','Push-ups')});
@@ -801,9 +928,65 @@ function settings(){
   $('#wipe').onclick=()=>{if(confirm('Delete all Level Up data on this phone?')){localStorage.removeItem(KEY);post({type:'store',data:'null'});S=null;Q={};setup(0)}};
 }
 
+// ---------- theme ----------
+const THEMES=['auto','dark','light'];
+function applyTheme(){const t=(S&&S.theme)||'auto',light=t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.dataset.theme=light?'light':'dark';document.querySelector('meta[name=theme-color]').content=light?'#eef3f5':'#03060a'}
+matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',applyTheme);
+
+// ---------- sync ----------
+// Optional: an encrypted copy in a secret gist in your own GitHub account. The token stays on this device
+// (separate from your data and backups) and also derives the encryption key, so the gist holds only ciphertext.
+// Syncs on open, after every save (a few seconds later), every hour while open, and when the connection returns.
+// Newest change wins (updatedAt). iPhone web apps can't run in the background, so nothing syncs while closed.
+const SKEY='levelup.sync',GIST_FILE='levelup-sync.json',GIST_DESC='Level Up sync (encrypted)';
+const syncCfg=()=>{try{return JSON.parse(localStorage.getItem(SKEY))||{}}catch(e){return {}}};
+const setSync=c=>localStorage.setItem(SKEY,JSON.stringify({...syncCfg(),...c}));
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function syncKey(token){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(token),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:new TextEncoder().encode('levelup-sync-v1'),iterations:150000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(obj,token){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await syncKey(token),new TextEncoder().encode(JSON.stringify(obj)));return JSON.stringify({v:1,iv:b64(iv),data:b64(ct)})}
+async function unseal(txt,token){const o=JSON.parse(txt);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},await syncKey(token),unb64(o.data))))}
+async function gh(path,token,opt={}){const r=await fetch('https://api.github.com'+path,{...opt,headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
+  if(!r.ok)throw new Error(r.status===401?'The token was refused. Make a new one with the gist permission.':'GitHub said '+r.status);return r.json()}
+async function syncConnect(token){
+  token=token.trim();const list=await gh('/gists?per_page=100',token),found=list.find(g=>g.description===GIST_DESC&&g.files[GIST_FILE]);
+  setSync({token,gistId:found?found.id:null,error:null});
+  if(found){  // a copy already exists (another phone): never let this phone's fresh setup overwrite it
+    const g=await gh('/gists/'+found.id,token),remote=await unseal(g.files[GIST_FILE].content,token);
+    if(!S.history.length||confirm(`Found your synced progress (${remote.history.length} workouts, level ${(()=>{const s0=S;S=remote;const l=levelInfo().l;S=s0;return l})()}). Use it on this phone? This replaces what is here.`)){
+      S=remote;localStorage.setItem(KEY,JSON.stringify(S));post({type:'store',data:JSON.stringify(S)});applyTheme();setSync({last:Date.now()});return}
+  }
+  return syncNow(true);
+}
+let syncing=false,syncTimer=null;
+function syncSoon(){clearTimeout(syncTimer);if(syncCfg().token)syncTimer=setTimeout(()=>syncNow(),4000)}
+async function syncNow(force){
+  const c=syncCfg();if(!c.token||syncing||!S)return;if(!navigator.onLine){setSync({error:'Offline. Will sync when the connection is back.'});return}
+  syncing=true;
+  try{
+    let remote=null;
+    if(c.gistId){const g=await gh('/gists/'+c.gistId,c.token);const f=g.files[GIST_FILE];if(f)remote=await unseal(f.content,c.token)}
+    if(remote&&(remote.updatedAt||0)>(S.updatedAt||0)){
+      if(!CUR){S=remote;localStorage.setItem(KEY,JSON.stringify(S));post({type:'store',data:JSON.stringify(S)});applyTheme();if(!document.querySelector('#rtime'))home()}
+    }else if(force||!remote||(S.updatedAt||0)>(remote.updatedAt||0)){
+      const content=await seal(S,c.token);
+      if(c.gistId)await gh('/gists/'+c.gistId,c.token,{method:'PATCH',body:JSON.stringify({files:{[GIST_FILE]:{content}}})});
+      else{const g=await gh('/gists',c.token,{method:'POST',body:JSON.stringify({description:GIST_DESC,public:false,files:{[GIST_FILE]:{content}}})});setSync({gistId:g.id})}
+    }
+    setSync({last:Date.now(),error:null});
+  }catch(e){setSync({error:String(e.message||e)})}
+  finally{syncing=false;const el=$('#syncst');if(el)el.textContent=syncStatus()}
+}
+function syncStatus(){const c=syncCfg();if(!c.token)return 'Not set up.';if(c.error)return c.error;return c.last?'Last synced '+new Date(c.last).toLocaleString(undefined,{hour:'numeric',minute:'2-digit',day:'numeric',month:'short'})+'.':'Connected.'}
+setInterval(()=>syncNow(),3600e3);
+addEventListener('online',()=>syncNow());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
+
 // ---------- start ----------
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+applyTheme();setTimeout(()=>syncNow(),1500);
 if(!S)setup(0);
 else if(S.draft&&confirm('Continue the quest you started?'))session(S.draft);
 else{if(S.draft){delete S.draft;save()}home()}

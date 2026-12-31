@@ -38,6 +38,11 @@ ok(/Crunch/.test(home) && /Fast march/.test(home), 'belly-fat focus mixes abs an
 ok((await ev(`document.querySelectorAll('svg.thumb[data-fig]').length`)) >= 4, 'quest shows an animated figure per exercise');
 ok((await ev(`['abs','cardio','legs'].every(a=>document.querySelector('[data-area='+a+']').classList.contains('on'))`)), "today's focus: main focus plus the extra area");
 ok(/about \d+ kcal/.test(home) && /Warm-up/.test(home) && /Cool-down/.test(home), 'quest shows calories, warm-up and cool-down');
+ok(/Main quest · Chapter 1/.test(home) && /Awakening/.test(home), 'main questline starts at chapter 1');
+ok((await ev(`document.querySelectorAll('.side').length`)) === 3 && /Burn \d+ kcal this week/.test(home), 'three side quests this week (belly focus always has a calorie quest)');
+ok((await ev(`rankOf(1)==='E'&&rankOf(10)==='C'&&rankOf(50)==='SSS'`)), 'rank tiers E to SSS');
+const augPick = await ev(`(()=>{const b=document.querySelector('[data-aug]');const k=b.dataset.aug;b.click();return k})()`); await sleep(200);
+ok((await ev(`JSON.parse(localStorage.getItem('levelup.v1')).aug.id`)) === augPick && /Augment active/.test(await ev(`document.body.innerText`)), 'picking an augment card activates it: ' + augPick);
 // Guided workout: runs itself. SPEED makes timers fast; reps need Done.
 const run = (adj = 0) => ev(`(async()=>{window.SPEED=400; const w=ms=>new Promise(r=>setTimeout(r,ms)); let spoke=0;
   for(let k=0;k<400;k++){ const t=document.body.innerText; if(/complete/.test(t)) return 'complete';
@@ -60,7 +65,7 @@ ok(+(await ev(`document.getElementById('kcal').textContent`)) > 0, 'live calorie
 ok((await run()) === 'complete', 'workout runs to the end on its own'); await snap('done');
 const d1 = await ev(`document.body.innerText`);
 ok(/Workout complete/.test(d1) && /XP/.test(d1) && /about \d+ kcal/.test(d1), 'complete screen with XP, time and calories');
-ok(/First quest/.test(d1), 'first workout unlocks an achievement');
+ok(/First quest/.test(d1) && /Augment .*: XP ×/.test(d1), 'first workout unlocks an achievement and applies the augment');
 ok((await ev(`JSON.parse(localStorage.getItem('levelup.v1')).history[0].kcal`)) > 0, 'calories saved in the workout history');
 ok(/Bonus round/.test(d1) && /One more set of/.test(d1) && /hit every target/.test(d1), 'coach offers a bonus set after hitting every target');
 const xp0 = await ev(`JSON.parse(localStorage.getItem('levelup.v1')).xp`);
@@ -100,6 +105,7 @@ await click('+1 day a week'); await sleep(200);
 ok((await ev(`JSON.parse(localStorage.getItem('levelup.v1')).profile.days`)) === 4 && !/Ready for more/.test(await ev(`document.body.innerText`)), 'one tap adds a training day');
 await click('Progress'); await sleep(300); await snap('progress');
 const pr = await ev(`document.body.innerText`);
+ok(/Rank tiers/.test(pr) && /Lifetime/.test(pr) && /100 push-ups/.test(pr) && (await ev(`JSON.parse(localStorage.getItem('levelup.v1')).chapter`)) >= 1, 'progress shows rank tiers, lifetime totals and rep achievements; chapter 1 paid out');
 ok(/Calories burned/.test(pr) && /Today/.test(pr) && /Year/.test(pr) && /kg\s+of fat/.test(pr) && /★ First quest/.test(pr), 'progress: calorie log (day/week/month/year), fat estimate, achievements');
 await click('Months'); await sleep(200); ok((await ev(`document.querySelectorAll('.weeks i').length`)) >= 12, 'calorie log switches to months');
 // an older weigh-in, so today's entry draws a line
@@ -112,6 +118,24 @@ ok(/Workouts/.test(pr) && /Personal bests/.test(pr) && (await ev(`document.query
 await click('Back'); await sleep(200); await click('Settings'); await sleep(200);
 ok(/Voice cues: on/.test(await ev(`document.body.innerText`)) && /Save backup/.test(await ev(`document.body.innerText`)), 'settings has voice switch and backup');
 ok(/Daily reminder/.test(await ev(`document.body.innerText`)) && /Warm-up and cool-down: on/.test(await ev(`document.body.innerText`)) && (await ev(`!!document.querySelector('[data-extra=legs].on')`)), 'settings: focus areas, warm-up switch, daily reminder');
+// Theme: Auto -> Dark -> Light
+await click('Theme: Auto (follows your phone)'); await sleep(150); await click('Theme: Dark'); await sleep(150);
+ok((await ev(`document.documentElement.dataset.theme`)) === 'light' && (await ev(`JSON.parse(localStorage.getItem('levelup.v1')).theme`)) === 'light', 'light theme can be picked');
+await snap('light');
+await click('Theme: Light'); await sleep(150);
+// Sync against a fake GitHub gist API (no network): connect, encrypted push, pull of a newer copy
+await ev(`window._g={};window.fetch=async(u,o={})=>{const m=o.method||'GET',J=x=>new Response(JSON.stringify(x),{status:200});
+  if(u.includes('/gists?per_page'))return J(window._g.id?[{id:'g1',description:'Level Up sync (encrypted)',files:{'levelup-sync.json':{}}}]:[]);
+  if(m==='POST'){window._g.id='g1';window._g.content=JSON.parse(o.body).files['levelup-sync.json'].content;return J({id:'g1'})}
+  if(m==='PATCH'){window._g.content=JSON.parse(o.body).files['levelup-sync.json'].content;return J({id:'g1'})}
+  if(u.endsWith('/gists/g1'))return J({files:{'levelup-sync.json':{content:window._g.content}}});return new Response('{}',{status:404})}`);
+await ev(`document.getElementById('tok').value='test-token'`); await click('Connect'); await sleep(1500);
+ok(/Last synced/.test(await ev(`document.body.innerText`)) && (await ev(`!!window._g.content && !window._g.content.includes('history') && !window._g.content.includes('incline')`)), 'connect pushes an encrypted copy (no readable data in the gist)');
+const pulled = await ev(`(async()=>{const r=await unseal(window._g.content,'test-token');r.xp=99999;r.updatedAt=Date.now()+5000;window._g.content=await seal(r,'test-token');await syncNow();return S.xp})()`);
+ok(pulled === 99999, 'a newer copy from another device is pulled in');
+await ev(`(async()=>{S.weight.test=1;save();await new Promise(r=>setTimeout(r,4600));})()`);
+ok((await ev(`(async()=>{for(let i=0;i<40;i++){const r=await unseal(window._g.content,'test-token');if(r.weight.test===1)return 1;await new Promise(z=>setTimeout(z,250))}return 0})()`)) === 1, 'finishing something syncs it a few seconds later');
+await ev(`localStorage.removeItem('levelup.sync')`);
 await ev(`document.querySelector('[data-style=anime]').click()`); await sleep(200);
 ok((await ev(`JSON.parse(localStorage.getItem('levelup.v1')).style`)) === 'anime' && (await ev(`document.querySelector('[data-style=anime]').classList.contains('on')`)), 'anime voice style can be picked');
 // Leaving mid-workout keeps your place.
