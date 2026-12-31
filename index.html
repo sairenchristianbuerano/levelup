@@ -48,9 +48,18 @@ a{color:var(--accent)}
 .lvrow{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.tbar{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:5px 0 2px}
 .tbar i{height:5px;background:var(--field);border-radius:3px}.tbar i.on.t0{background:var(--good)}.tbar i.on.t1{background:var(--warn)}.tbar i.on.t2{background:var(--accent)}
 .plain{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}
-dialog.ranks{background:var(--card);color:var(--text);border:1px solid var(--line);max-width:420px;width:92vw;padding:16px}dialog.ranks::backdrop{background:#0009}
+dialog.ranks{background:var(--card);color:var(--text);border:1px solid var(--line);max-width:420px;width:92vw;padding:16px;max-height:85vh;max-height:85dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}dialog.ranks::backdrop{background:#0009}
 .rk{display:flex;gap:12px;align-items:center;padding:8px 6px;margin-top:4px}.rk>b{width:38px;text-align:center;font-size:20px;font-weight:800}
 .rk.on{background:var(--field);box-shadow:inset 3px 0 var(--accent)}.rk.on>b{animation:rglow 3.2s ease-in-out infinite}.rk:not(.on):not(.past){opacity:.55}
+.tabs #app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.tabs #app>.row.between:first-child{position:sticky;top:0;z-index:5;background:var(--bg);margin:calc(-16px - env(safe-area-inset-top)) -16px 10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}
+.tabs #back,.tabs .homenav{display:none}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+#tabs[hidden]{display:none}
+#tabs button{flex:1;max-width:140px;background:none;border:0;clip-path:none;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;font-size:12px}
+#tabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#tabs button.on{color:var(--accent)}
+.chip.locked{opacity:.4}.atag{font-size:11px;font-weight:800;margin-left:3px}.chip.pick{color:var(--accent);background:#9fc3ff1f}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{background:var(--field);border:1px solid var(--line);color:var(--text);font-weight:500;padding:7px 11px;border-radius:18px;font-size:14px}
 .chip.on{border-color:var(--accent);background:var(--sel);color:var(--accent)}
 .figbox{cursor:pointer}.seg{display:flex;gap:6px}.seg button{flex:1;padding:8px 6px;font-size:14px}
@@ -102,6 +111,7 @@ input[type=number],input[type=text],input[type=time],select{border-radius:0!impo
 </head>
 <body>
 <main id="app"></main>
+<nav id="tabs" hidden></nav>
 <script>
 'use strict';
 // ponytail: one file, plain JS, localStorage. No build step, no libraries.
@@ -316,10 +326,30 @@ function rotation(){
 }
 function nextDay(){const r=rotation();return r[S.rot%r.length]}
 // Today's focus: your main focus every day, plus one of your extra areas in turn. Changing it on Home lasts for today.
+// Areas open with rank: your main focus first, one more area per rank, every area at rank A.
+const AREA_ORDER=['abs','legs','chest','back','cardio','glutes','shoulders','triceps','biceps'];
+// Areas open with rank: your main focus plus a first free pick at E; one more pick each rank up to A; every area at rank A.
+const baseAreas=()=>{const m=MAIN[S.profile.main]?.a||[];return m.length?m:[AREA_ORDER[0]]};
+function openAreas(){if(rankIdx()>=RANK_ORDER.indexOf('A'))return Object.keys(AREAS);return [...new Set([...baseAreas(),...(S.areaPicks||[])])]}
+const areaPicksLeft=()=>rankIdx()>=RANK_ORDER.indexOf('A')?0:Math.max(0,rankIdx()+1-(S.areaPicks||[]).length);
+// The rank an area opened at: main focus E, pick n at rank n (E, D, C...), the rest at A. Locked: the rank of your next pick.
+function areaTag(a){const pk=S.areaPicks||[];if(baseAreas().includes(a))return 'E';const i=pk.indexOf(a);if(i>=0)return RANK_ORDER[Math.min(i,RANK_ORDER.indexOf('A'))];
+  return rankIdx()>=RANK_ORDER.indexOf('A')?'A':areaPicksLeft()?RANK_ORDER[rankIdx()]:RANK_ORDER[Math.min(rankIdx()+1,RANK_ORDER.indexOf('A'))]}
+const tagHtml=a=>{const r=areaTag(a);return `<span class="atag" style="color:${RANK_COLOR[r]}">${r}</span>`};
+function areasCard(){const o=openAreas();return `<div class="card"><h3>Your areas</h3><p class="dim small">The rank each area opened at. ${areaPicksLeft()?`You have ${areaPicksLeft()} pick${areaPicksLeft()>1?'s':''} waiting on the home screen.`:o.length<Object.keys(AREAS).length?'One more pick each rank; all open at rank A.':'All areas open.'}</p>
+  <div class="chips">${Object.entries(AREAS).map(([k,v])=>`<span class="chip${o.includes(k)?' on':' locked'}">${v.n} ${tagHtml(k)}</span>`).join('')}</div></div>`}
+function areaUnlocks(){const now=openAreas(),was=S.areasOpen||now;S.areasOpen=now;const fresh=now.filter(a=>!was.includes(a));
+  fresh.forEach(a=>logEvent('unlock',`Unlocked the ${AREAS[a].n} area (rank ${rankOf(levelInfo().l)})`));return fresh}
+// From rank A every area must be trained each week (Z weeks only count when they are).
+const allAreasRank=()=>rankIdx()>=RANK_ORDER.indexOf('A');
+const areasIn=rs=>Object.keys(AREAS).filter(a=>rs.some(r=>mainItems(r).some(it=>AREAS[a].s.includes(it.slot)&&it.sets.some(x=>x.done))));
+const weekAreas=()=>areasIn(normalH().filter(r=>weekKey(r.date)===weekKey(today())));
+function fullWeeks(){const by={};normalH().forEach(r=>(by[weekKey(r.date)]=by[weekKey(r.date)]||[]).push(r));return Object.values(by).filter(rs=>areasIn(rs).length===Object.keys(AREAS).length).length}
 function todayFocus(){
   if(S.today&&S.today.date===today())return S.today;
-  const p=S.profile,ex=(p.extras||[]).filter(a=>!(MAIN[p.main]?.a||[]).includes(a));
+  const p=S.profile,open=openAreas(),ex=(p.extras||[]).filter(a=>!(MAIN[p.main]?.a||[]).includes(a)&&open.includes(a));
   const areas=[...(MAIN[p.main]?.a||[])];if(ex.length)areas.push(ex[(unl('mix')?S.rot:S.history.length)%ex.length]);
+  if(allAreasRank()){const done=weekAreas(),todo=Object.keys(AREAS).filter(a=>!done.includes(a)&&!areas.includes(a));areas.push(...todo.slice(0,2));return {date:today(),areas,mode:'extra'}}
   return {date:today(),areas,mode:unl('mix')||!areas.length?'mix':'only'};
 }
 // First slot of every area, then their second slots, so a short list still touches each area.
@@ -422,42 +452,41 @@ const FOOD=[
 const foodStage=()=>{const L=levelInfo(),k=L.z?(L.z.r==='Z'?'Z':'ZZ-ZZZ'):L.l>=25?'B-SSS':'E-C';return FOOD.find(f=>f.r===k)};
 function showFood(){const f=foodStage(),kg=bodyKg(),g=S.profile.goal==='muscle'||S.profile.goal==='strong'?f.g+0.2:f.g;
   const goalTip={fat:'Goal lose fat: keep rice to 1 cup, fill up on gulay and soup. Most fat loss comes from food, not workouts.',muscle:'Goal build muscle: eat a bit more than you burn; add an extra cup of rice on training days.',strong:'Goal get stronger: eat enough on training days, never train hungry.',general:'Eat regular meals; keep sweets and softdrinks for special days.'}[S.profile.goal]||'';
-  const d=document.createElement('dialog');d.className='ranks';
-  d.innerHTML=`<div class="row between"><h2>What to eat</h2><button class="ghost" style="flex:0" id="rkClose">Close</button></div>
-  <p class="small" style="color:var(--accent)">Rank ${h(f.r)} · ${h(f.n)}</p>
+  openDialog(`<div class="row between"><h2>What to eat</h2><button class="ghost" style="flex:0" id="rkClose">Close</button></div>
+  <p class="small" style="color:${RANK_COLOR[rankOf(levelInfo().l)]}">Rank ${rankOf(levelInfo().l)} · ${h(f.n)}</p>
   <p class="small"><b>Protein:</b> ${kg?`about ${Math.round(kg*g)} g a day`:`${g} g per kg of body weight a day`} (${g} g/kg${kg?` × ${kg} kg`:''}). One egg ≈ 6 g, a palm of chicken or fish ≈ 25 g, a can of tuna ≈ 20 g.</p>
   <p class="small"><b>Plate:</b> ${h(f.plate)}</p><p class="dim small">${h(goalTip)}</p>
   <h3>Eat more</h3>${f.eat.map(x=>`<p class="small">• ${h(x)}</p>`).join('')}
   <h3>Eat less</h3>${f.less.map(x=>`<p class="small dim">• ${h(x)}</p>`).join('')}
-  <p class="dim small" style="margin-top:12px">${FOOD.map(x=>x===f?`<b>${h(x.r)}</b>`:h(x.r)).join(' → ')}: the guide changes as you rank up. With a health condition (diabetes, kidney, heart), check with your doctor first.</p>`;
-  document.body.append(d);d.showModal();const bye=()=>{d.close();d.remove()};d.querySelector('#rkClose').onclick=bye;d.onclick=e=>{if(e.target===d)bye()};d.oncancel=bye}
+  <p class="dim small" style="margin-top:12px">The guide changes as you rank up. With a health condition (diabetes, kidney, heart), check with your doctor first.</p>`)}
 document.addEventListener('click',e=>{if(e.target.closest('[data-food]')){e.preventDefault();showFood()}});
-function showGear(){const d=document.createElement('dialog');d.className='ranks';
-  d.innerHTML=`<div class="row between"><h2>Gear and safety</h2><button class="ghost" style="flex:0" id="rkClose">Close</button></div>
+function showGear(){openDialog(`<div class="row between"><h2>Gear and safety</h2><button class="ghost" style="flex:0" id="rkClose">Close</button></div>
   <p class="dim small">E to SSS needs no equipment. Z adds sets; ZZ (10% of body weight) and ZZZ (25%) add a load. Your body weight: ${bodyKgOr('?')} kg.</p>
   ${GEAR.map(g=>`<div class="card" style="margin-top:10px"><h3>${h(g.n)}</h3><p class="small">${h(g.use)}</p><p class="dim small">${h(g.safe)}</p><a class="small" target="_blank" rel="noopener" href="${shop(g.q)}">Find one</a></div>`).join('')}
-  <p class="dim small">Pain in a joint (not muscle burn) means stop and drop the load. With a health condition, ask your doctor before training loaded.</p>`;
-  document.body.append(d);d.showModal();const bye=()=>{d.close();d.remove()};d.querySelector('#rkClose').onclick=bye;d.onclick=e=>{if(e.target===d)bye()};d.oncancel=bye}
+  <p class="dim small">Pain in a joint (not muscle burn) means stop and drop the load. With a health condition, ask your doctor before training loaded.</p>`)}
 document.addEventListener('click',e=>{if(e.target.closest('[data-gear]')){e.preventDefault();showGear()}});
-// A qualifying week: on your weekly day target, 90%+ of sets hit, and (ZZ/ZZZ) loaded sets carried the load.
+// A qualifying week: on your weekly day target, every area trained, 90%+ of sets hit, and (ZZ/ZZZ) loaded sets carried the load.
 function zWeeks(t){const st=(S.zt||{})[t.r];if(!st)return 0;const by={};normalH().filter(r=>weekKey(r.date)>=weekKey(st)).forEach(r=>(by[weekKey(r.date)]=by[weekKey(r.date)]||[]).push(r));
   return Object.values(by).filter(rs=>{const sets=rs.flatMap(r=>mainItems(r).flatMap(it=>it.sets)),ld=sets.filter(x=>x.load);
-    return rs.length>=S.profile.days&&sets.length&&sets.filter(x=>x.done&&+x.reps>=+x.plan).length/sets.length>=0.9&&(!t.load||ld.length&&ld.filter(x=>+x.kg>=x.load).length/ld.length>=0.9)}).length}
+    return rs.length>=S.profile.days&&sets.length&&areasIn(rs).length===Object.keys(AREAS).length&&sets.filter(x=>x.done&&+x.reps>=+x.plan).length/sets.length>=0.9&&(!t.load||ld.length&&ld.filter(x=>+x.kg>=x.load).length/ld.length>=0.9)}).length}
 function startZ(){let xp=S.xp,l=1;while(l<MAX_LV&&xp>=needFor(l)){xp-=needFor(l);l++}
   if(l<MAX_LV||!(S.trials||[]).includes('SSS'))return null;
   const cur=zTier(),nx=!cur?Z_TIERS[0]:levelInfo().l>=cur.to?Z_TIERS[Z_TIERS.indexOf(cur)+1]:null;if(!nx)return null;
   S.zt={...(S.zt||{}),[nx.r]:today()};logEvent('rank',`Rank ${nx.r}: levels ${nx.from}-${nx.to} began`);return nx.r}
 function rankOf(l){return RANKS.find(([m])=>l>=m)[1]}
 // Tap the rank badge: every tier, its level range, and where you are in it.
+// Popups scroll inside themselves; the page behind is frozen while one is open (iOS would scroll it instead).
+function openDialog(html){const d=document.createElement('dialog');d.className='ranks';d.innerHTML=html;document.body.append(d);
+  const y=scrollY;document.body.style.cssText+=`;position:fixed;top:-${y}px;left:0;right:0;overflow:hidden`;d.showModal();d.scrollTop=0;
+  const bye=()=>{d.close();d.remove();document.body.style.position=document.body.style.top=document.body.style.left=document.body.style.right=document.body.style.overflow='';scrollTo(0,y)};
+  d.querySelector('#rkClose').onclick=bye;d.onclick=e=>{if(e.target===d)bye()};d.oncancel=e=>{e.preventDefault();bye()};return d}
 function showRanks(){const L=levelInfo(),up=RANKS.slice().reverse(),cur=rankOf(L.l);
   const rows=up.map(([lv,r],i)=>{const sect=r==='SSS'?'<div class="lm" style="margin-top:12px">No-equipment trial · E to SSS</div>':r==='ZZZ'?'<div class="lm" style="margin-top:12px">Committed · Z to ZZZ</div>':'';const top=i<up.length-1?up[i+1][0]-1:1000,on=r===cur,past=L.l>top;
     const pct=on?Math.round(100*(L.l-lv+(L.max?1:L.xp/L.need))/(top-lv+1)):past?100:0;
     return `${sect}<div class="rk${on?' on':''}${past?' past':''}"><b style="color:${RANK_COLOR[r]}">${r}</b><div style="flex:1"><div class="row between"><span class="small">Level ${lv}${top>lv?`–${top}`:''}</span>
       <span class="small ${on?'':'dim'}">${on?`You · Lv ${L.l}`:past?'Cleared':'Locked'}</span></div><div class="bar"><i style="width:${pct}%;background:${RANK_COLOR[r]}"></i></div>
       ${on&&i<up.length-1?`<p class="dim small">${L.held?`Trial for rank ${L.held} waiting`:`${up[i+1][0]-L.l} level${up[i+1][0]-L.l>1?'s':''} to rank ${up[i+1][1]}`}</p>`:''}${(t=>t&&!on?`<p class="dim small">${t.weeks}-week challenge: +1 set, +25% reps${t.load?`, rep exercises carry ${zLoad(t)} kg (${t.load*100}% of body weight)`:''}. Weeks on target with 90% of sets hit add levels.${t.load?' <a href="#" data-gear>Gear and safety</a>':''}</p>`:t&&on?`<p class="dim small">Week ${L.zw} of ${t.weeks} · +1 set, +25% reps${t.load?` · carry ${zLoad(t)} kg · <a href="#" data-gear>Gear and safety</a>`:''}</p>`:'')(Z_TIERS.find(t=>t.r===r))}${TRIALS[r]&&!past&&!on?`<p class="dim small">Trial: ${TRIALS[r].req().map(([n,,t,x=''])=>`${h(n)} ${t}${x}`).join(' · ')}</p>`:''}</div></div>`}).reverse().join('');
-  const d=document.createElement('dialog');d.className='ranks';
-  d.innerHTML=`<div class="row between"><h2>Rank tiers</h2><button class="ghost" style="flex:0" id="rkClose">Close</button></div>${rows}`;
-  document.body.append(d);d.showModal();const bye=()=>{d.close();d.remove()};d.querySelector('#rkClose').onclick=bye;d.onclick=e=>{if(e.target===d)bye()};d.oncancel=bye}
+  openDialog(`<div class="row between"><h2>Rank tiers</h2><button class="ghost" style="flex:0" id="rkClose">Close</button></div>${rows}`)}
 document.addEventListener('click',e=>{if(e.target.closest('#rankBtn'))showRanks()});
 function weekKey(d){const t=new Date(d+'T00:00');t.setDate(t.getDate()-((t.getDay()+6)%7));return ymd(t)}
 function weekStats(){
@@ -505,6 +534,14 @@ function progress(item){
 // ---------- screens ----------
 const $=s=>document.querySelector(s);
 const app=$('#app');
+// Fixed bottom tabs on the four main screens; a workout, setup or result screen hides them.
+let navView=null;
+const TAB_ICON={home:'<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>',progressView:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',dungeons:'<path d="M5 21V10a7 7 0 0114 0v11M5 21h14M10 21v-5a2 2 0 014 0v5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
+function tabsFor(v){const T=[['home','Home'],['progressView','Progress'],...(unl('dungeon')?[['dungeons','Dungeons']]:[]),['settings','Settings']];
+  const n=$('#tabs');n.innerHTML=T.map(([k,l])=>`<button data-tab="${k}" class="${k===v?'on':''}" aria-label="${l}"><svg viewBox="0 0 24 24">${TAB_ICON[k]}</svg>${l}</button>`).join('');
+  n.hidden=false;document.body.classList.add('tabs')}
+new MutationObserver(()=>{if(navView)tabsFor(navView);else{$('#tabs').hidden=true;document.body.classList.remove('tabs')}navView=null}).observe(app,{childList:true});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){({home,progressView,dungeons,settings})[b.dataset.tab]();scrollTo(0,0)}});
 function h(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
 let Q={};  // setup answers
@@ -570,8 +607,9 @@ function finishSetup(){
 }
 
 function home(){
+  navView='home';
   const claimed=S.history?claimQuests():[];if(claimed.length){newBadges();save()}
-  if(S.history&&checkTrials().length)save();
+  if(S.history&&(checkTrials().length|areaUnlocks().length))save();
   const L=levelInfo(),w=weekStats(),st=stats(),dayN=daysBetween(S.start,today())+1;
   const testDue=daysBetween(S.lastTest,today())>=28;
   const dk=nextDay(),f=todayFocus(),preview=buildSession(dk,f);
@@ -580,7 +618,7 @@ function home(){
   <button class="plain" id="rankBtn" style="flex:0;text-align:center" aria-label="See all rank tiers"><div class="rank" style="color:${RANK_COLOR[rankOf(L.l)]}">${rankOf(L.l)}</div><div class="dim small">rank ›</div></button></div>
   ${claimed.map(q=>`<div class="card"><h3>${h(q)}</h3></div>`).join('')}
   <div class="bar"><i style="width:${100*L.xp/L.need}%"></i></div>
-  <p class="small" style="margin-top:6px"><a href="#" data-food>What to eat at rank ${h(foodStage().r)}</a></p>
+  <p class="small" style="margin-top:6px"><a href="#" data-food>What to eat · rank ${rankOf(L.l)}</a></p>
   ${S.profile.health==='yes'?`<div class="card note small">You said a doctor limited your exercise or you get chest pain or dizziness. Check with a doctor before hard sessions, and stop if you feel any of that.</div>`:''}
   <div class="card"><div class="row between"><h3>Fit by ${new Date(S.target).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}</h3><span class="dim small">day ${dayN} of 365</span></div>
   <div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,100*dayN/365)}%;background:var(--good)"></i></div>
@@ -592,7 +630,9 @@ function home(){
   ${testDue?`<div class="card"><h2>Test day</h2><p class="dim">Four weeks since your last test. Max reps and a plank hold, worth 200 XP, plus 50 for each record you beat.</p><button class="wide" id="test">Start test</button></div>`:''}
   ${!bodyKg()?`<div class="card note small"><h3>Add your weight</h3><p class="dim">Calorie counts use 70 kg until you add yours (Progress, Body).</p></div>`:''}
   <div class="card"><div class="row between"><h3>Today's focus</h3><span class="dim small">${f.areas.length?'':'balanced plan'}</span></div>
-  <div class="chips">${Object.entries(AREAS).map(([k,v])=>`<button class="chip${f.areas.includes(k)?' on':''}" data-area="${k}">${v.n}</button>`).join('')}</div>
+  <div class="chips">${(o=>Object.entries(AREAS).map(([k,v])=>o.includes(k)?`<button class="chip${f.areas.includes(k)?' on':''}" data-area="${k}">${v.n} ${tagHtml(k)}</button>`:(areaPicksLeft()?`<button class="chip pick" data-pick="${k}">+ ${v.n} ${tagHtml(k)}</button>`:`<span class="chip locked">${v.n} ${tagHtml(k)}</span>`)).join(''))(openAreas())}</div>
+  ${areaPicksLeft()?`<p class="small" style="color:var(--accent)">${(S.areaPicks||[]).length?'Rank up! ':''}Pick ${!(S.areaPicks||[]).length&&areaPicksLeft()===1?'your first area':areaPicksLeft()>1?areaPicksLeft()+' new areas':'a new area'} to unlock: tap one with +.</p>`:openAreas().length<Object.keys(AREAS).length?`<p class="dim small">Each rank up lets you pick one more area; all of them open at rank A.</p>`:''}
+  ${allAreasRank()?(w=>`<p class="small" style="color:${w.length===Object.keys(AREAS).length?'var(--good)':'var(--warn)'}">Areas this week: ${w.length} of ${Object.keys(AREAS).length}${w.length<Object.keys(AREAS).length?` · still to train: ${Object.keys(AREAS).filter(a=>!w.includes(a)).map(a=>AREAS[a].n).join(', ')}`:' · all trained'}</p>`)(weekAreas()):''}
   ${f.areas.length&&!unl('mix')?`<p class="dim small">A workout just for these areas. Full-body days unlock as you progress.</p>`:''}
   ${f.areas.length&&unl('mix')?`<div class="seg">${[['mix','Mixed in'],['extra','On top'],['only','Only these']].map(([k,l])=>`<button class="${f.mode===k?'':'ghost'}" data-mode="${k}">${l}</button>`).join('')}</div>
   <p class="dim small">${{mix:'Your plan with these areas mixed in.',extra:'Your full plan, plus extra exercises for these areas.',only:'A workout just for these areas.'}[f.mode]}</p>`:''}</div>
@@ -607,13 +647,14 @@ function home(){
   ${unl('class')?classCard():''}
   ${unl('dungeon')?dungeonTeaser():''}
   ${questCards()}
-  <div class="row"><button class="ghost" id="hist">Progress</button>${unl('dungeon')?'<button class="ghost" id="dng">Dungeons</button>':''}<button class="ghost" id="settings">Settings</button></div>`;
+  <div class="row homenav"><button class="ghost" id="hist">Progress</button>${unl('dungeon')?'<button class="ghost" id="dng">Dungeons</button>':''}<button class="ghost" id="settings">Settings</button></div>`;
   $('#go').onclick=()=>session(buildSession(dk,f));
   app.querySelectorAll('[data-aug]').forEach(b=>b.onclick=()=>{S.aug={week:wk(),id:b.dataset.aug};save();home()});
   bindUnlock(home);
   app.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>pickClass(b.dataset.cls));
   if($('#clschange'))$('#clschange').onclick=()=>{if(cls()&&!cls().combo){S.cls=null;save();home()}};
   const setF=g=>{S.today={...f,...g,date:today()};save();home()};
+  app.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{if(!areaPicksLeft())return;const a=b.dataset.pick;S.areaPicks=[...(S.areaPicks||[]),a];S.areasOpen=openAreas();logEvent('unlock',`Unlocked the ${AREAS[a].n} area (rank ${rankOf(levelInfo().l)})`);delete S.today;save();home()});
   app.querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{const a=b.dataset.area,s=new Set(f.areas);s.has(a)?s.delete(a):s.add(a);setF({areas:[...s]})});
   app.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setF({mode:b.dataset.mode}));
   FIG.start();
@@ -812,7 +853,9 @@ function finish(){
   const prev=S.history[S.history.length-1];
   if(s.bonus&&prev&&prev.date===s.date){prev.items.push(...rec.items);prev.xp+=xp;prev.kcal=(prev.kcal||0)+rec.kcal;prev.minutes=(prev.minutes||0)+rec.minutes}  // a bonus round joins today's workout
   else S.history.push(rec);
+  const pk=areaPicksLeft(),newAreas=()=>{areaUnlocks().forEach(a=>notes.push(`New area unlocked: ${AREAS[a].n}`));if(areaPicksLeft()>pk)notes.push('Rank up: pick a new area to unlock on the home screen.')};
   checkTrials().forEach(r=>notes.push(r==='Z'?'Level 100! Rank Z unlocked: the 52-week challenge. Every workout is harder now: +1 set, +25% reps.':r==='ZZ'?`Rank ZZ unlocked! Rep exercises now carry ${zLoad(Z_TIERS[1])} kg (a light backpack or vest).`:r==='ZZZ'?`Rank ZZZ unlocked! Rep exercises now carry ${zLoad(Z_TIERS[2])} kg (heavy backpack or vest).`:`Rank trial passed: welcome to rank ${r}!`));
+  newAreas();
   const quests=claimQuests(),earned=newBadges(),bonus=!s.test&&!s.bonus&&!s.dungeon&&unl('bonus')?suggestBonus(s):null,restAsk=!s.test&&!s.bonus&&!s.dungeon?suggestRest():null;
   let evolve=null;if(s.dungeon&&s.dungeon.won&&!s.dungeon.evo){if(Math.random()<evoChance()){evolve=monster(s.dungeon.d,s.dungeon.f,true);S.evoCh=0}else S.evoCh=Math.min(1,evoChance()+EVO_STEP)}
   {const L2=levelInfo().l;if(L2>before)logEvent('level',`Reached level ${L2}`);if(rankOf(L2)!==rankOf(before))logEvent('rank',`Rank ${rankOf(L2)}`);
@@ -870,9 +913,9 @@ const TRIALS={
   C:{d:'Make it a habit and climb your first ladder.',req:()=>[['Weeks on target',targetWeeks(),2],['Areas at Intermediate',atTier(1),1]]},
   B:{d:'Steady weeks and solid form across the body.',req:()=>[['Weeks on target',targetWeeks(),4],['Areas at Intermediate',atTier(1),3],['Sets hit, last 4 workouts',hitRate(4),85,'%']]},
   A:{d:'Prove it in a dungeon.',req:()=>[['Weeks on target',targetWeeks(),6],['Areas at Intermediate',atTier(1),4],['Dungeons cleared',dgCleared(),1]]},
-  S:{d:'Reach Advanced and master a class.',req:()=>[['Weeks on target',targetWeeks(),10],['Areas at Advanced',atTier(2),1],['Classes finished',clsFinished(),1]]},
-  SS:{d:'Advanced in several areas, deeper dungeons.',req:()=>[['Weeks on target',targetWeeks(),16],['Areas at Advanced',atTier(2),3],['Dungeons cleared',dgCleared(),3]]},
-  SSS:{d:'The top: half a year of steady training.',req:()=>[['Weeks on target',targetWeeks(),24],['Areas at Advanced',atTier(2),5],['Classes finished',clsFinished(),2],['Sets hit, last 6 workouts',hitRate(6),90,'%']]},
+  S:{d:'Reach Advanced and master a class.',req:()=>[['Weeks on target',targetWeeks(),10],['Weeks with every area trained',fullWeeks(),2],['Areas at Advanced',atTier(2),1],['Classes finished',clsFinished(),1]]},
+  SS:{d:'Advanced in several areas, deeper dungeons.',req:()=>[['Weeks on target',targetWeeks(),16],['Weeks with every area trained',fullWeeks(),4],['Areas at Advanced',atTier(2),3],['Dungeons cleared',dgCleared(),3]]},
+  SSS:{d:'The top: half a year of steady training.',req:()=>[['Weeks on target',targetWeeks(),24],['Weeks with every area trained',fullWeeks(),8],['Areas at Advanced',atTier(2),5],['Classes finished',clsFinished(),2],['Sets hit, last 6 workouts',hitRate(6),90,'%']]},
 };
 function checkTrials(){const z=startZ();if(z)return[z];const passed=[];for(let L=levelInfo();L.held&&ready(TRIALS[L.held]);L=levelInfo()){S.trials=[...(S.trials||[]),L.held];passed.push(L.held);logEvent('rank',`Passed the rank ${L.held} trial`)}return passed}
 function trialCard(){const L=levelInfo();if(!L.held)return '';const T=TRIALS[L.held];
@@ -1069,6 +1112,7 @@ function dungeonTeaser(){
   <button class="ghost wide" id="dng2">Enter dungeon</button></div>`;
 }
 function dungeons(){
+  navView='dungeons';
   if(!unl('dungeon'))return home();
   const g=dg();
   app.innerHTML=`<div class="row between"><h1>Dungeons</h1><button class="ghost" style="flex:0" id="back">Back</button></div>
@@ -1123,6 +1167,7 @@ function testDay(){
 
 // ---------- progress ----------
 function progressView(){
+  navView='progressView';
   if(newBadges().length)save();  // catches badges earned by restored or older history
   const H=S.history,mins=H.reduce((a,r)=>a+(r.minutes||0),0);
   const days=new Set(H.map(r=>r.date)),now=new Date(),y=now.getFullYear(),m=now.getMonth();
@@ -1139,6 +1184,7 @@ function progressView(){
   <div class="card stats"><div><b>${H.length}</b><span class="dim small">Workouts</span></div><div><b>${mins}</b><span class="dim small">Minutes</span></div><div><b>${weekStats().streak}</b><span class="dim small">Weeks on target</span></div></div>
   ${kcalLog()}
   ${levelsCard()}
+  ${areasCard()}
   ${pathCard()}
   ${laneCard()}
   <div class="card"><h3>Rank tiers</h3><div class="chips">${RANKS.slice().reverse().map(([lv,r])=>`<span class="chip${rankOf(levelInfo().l)===r?' on':''}">${rankTag(r)} <span class="dim small">lv ${lv}</span></span>`).join('')}</div>
@@ -1328,6 +1374,7 @@ function reminder(at){
 
 // ---------- settings ----------
 function settings(){
+  navView='settings';
   const p=S.profile;
   app.innerHTML=`<div class="row between"><h1>Settings</h1><button class="ghost" style="flex:0" id="back">Back</button></div>
   <div class="card small"><p>Goal: ${GOALS[p.goal].n} · ${({bw:'Home, no equipment',db:'Home, dumbbells',gym:'Gym'})[p.place]} · ${p.days} days · ${p.minutes} min</p>

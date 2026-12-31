@@ -32,11 +32,11 @@ await ev(`document.getElementById('n_kg').value='82';document.getElementById('n_
 await sleep(300); await snap('home');
 const home = await ev(`document.body.innerText`);
 ok(/Level 1/.test(home) && /Start workout/.test(home), 'home shows Level 1 and the quest');
-ok(/Sit-to-stand/.test(home) && !/Incline push-up/.test(home) && /Full-body days unlock/.test(home) && !(await ev(`!!document.querySelector('[data-mode]')`)), 'new user: focus-only workout by default; Mixed in / On top locked');
+ok(/Crunch/.test(home) && !/Sit-to-stand/.test(home) && !/Incline push-up/.test(home) && /Full-body days unlock/.test(home) && !(await ev(`!!document.querySelector('[data-mode]')`)), 'new user: main focus only (no Legs yet), focus-only workout; Mixed in / On top locked');
 ok(!/Jumping jack|Split squat|Burpee|High knees/.test(home), 'knee-unsafe exercises left out');
 ok(/Crunch/.test(home) && /Fast march/.test(home), 'belly-fat focus mixes abs and cardio into the quest');
 ok((await ev(`document.querySelectorAll('svg.thumb[data-fig]').length`)) >= 4, 'quest shows an animated figure per exercise');
-ok((await ev(`['abs','cardio','legs'].every(a=>document.querySelector('[data-area='+a+']').classList.contains('on'))`)), "today's focus: main focus plus the extra area");
+ok((await ev(`['abs','cardio'].every(a=>document.querySelector('[data-area='+a+']').classList.contains('on'))&&!document.querySelector('[data-area=legs]')&&document.querySelectorAll('[data-pick]').length===7&&/E/.test(document.querySelector('[data-area=abs] .atag').textContent)`)), "today's focus: rank E opens the main focus (tagged E) plus a first free pick");
 ok(/about \d+ kcal/.test(home) && /Warm-up/.test(home) && /Cool-down/.test(home), 'quest shows calories, warm-up and cool-down');
 ok(/Main quest · Chapter 1/.test(home) && /Awakening/.test(home), 'main questline starts at chapter 1');
 // Unlock path: a beginner starts with the basics; side quests, bonus rounds, augments and dungeons open in order.
@@ -109,7 +109,7 @@ ok(/This week: \d+ kcal/.test(await ev(`document.body.innerText`)), 'home shows 
 // Focus only: a workout just for the chosen areas.
 await click('Only these'); await sleep(200);
 const fo = await ev(`document.body.innerText`);
-ok(/Abs \+ Cardio \+ Legs/.test(fo) && /Crunch/.test(fo) && !/Incline push-up/.test(fo), '"Only these" builds a focus-only workout');
+ok(/Abs \+ Cardio/.test(fo) && /Crunch/.test(fo) && !/Incline push-up/.test(fo), '"Only these" builds a focus-only workout');
 await click('Mixed in'); await sleep(200);
 // Three weeks on target: the app offers more days or time.
 await ev(`(()=>{const s=JSON.parse(localStorage.getItem('levelup.v1'));const d=new Date();for(let w=1;w<=3;w++)for(let k=0;k<3;k++){const x=new Date(d);x.setDate(x.getDate()-7*w-k+((x.getDay()+6)%7?0:0));s.history.push({date:x.toISOString().slice(0,10),day:'full',items:[],xp:0,minutes:30,kcal:150})}localStorage.setItem('levelup.v1',JSON.stringify(s));location.reload()})()`); await sleep(1200);
@@ -270,13 +270,14 @@ ok((await ev(`!document.querySelector('dialog.ranks')`)), 'rank panel closes');
 await ev(`(()=>{window._tx=[S.xp,S.trials];S.trials=['D'];S.xp=0;for(let l=1;l<30;l++)S.xp+=needFor(l);home();document.querySelector('#trialcard')?.scrollIntoView()})()`); await sleep(300); await snap('trial');
 await ev(`document.querySelector('#rankBtn').click()`); await sleep(300); await snap('trial-ranks'); await ev(`document.querySelector('#rkClose').click();[S.xp,S.trials]=window._tx;save();home()`); await sleep(200);
 ok((await ev(`Object.keys(TRIALS).join()===RANKS.filter(r=>r[0]>1&&r[0]<=100).map(r=>r[1]).reverse().join()&&Object.values(TRIALS).every(t=>t.req().length>=2)`)), 'a trial with 2+ goals guards every rank from D to SSS');
+await ev(`window.ALLA=(reps,plan,kg,load)=>Object.values(AREAS).map(a=>({slot:a.s[0],id:'pushup',sets:[{done:true,reps,plan,...(kg!=null?{kg}:{}),...(load?{load}:{})}]}))`);
 // Rank Z: 52-week challenge after level 100
 { const r = JSON.parse(await ev(`(()=>{const keep=JSON.stringify(S);S.trials=Object.keys(TRIALS);delete S.zt;S.xp=0;for(let l=1;l<100;l++)S.xp+=needFor(l);
     const before=buildSession(nextDay()),p=checkTrials(),L0=levelInfo(),after=buildSession(nextDay());
     const b=mainItems(before)[0],a=mainItems(after).find(it=>it.id===b.id)||mainItems(after)[0];
-    const fake=n=>{const H=[];const d0=new Date();for(let w=0;w<n;w++)for(let k=0;k<S.profile.days;k++){const d=new Date(d0);d.setDate(d.getDate()+7*w+k%3);H.push({date:ymd(d),day:nextDay(),xp:0,minutes:30,items:[{slot:'push',id:'pushup',sets:[{done:true,reps:10,plan:10}]}]})}return H};
+    const fake=n=>{const H=[];const d0=new Date();for(let w=0;w<n;w++)for(let k=0;k<S.profile.days;k++){const d=new Date(d0);d.setDate(d.getDate()+7*w+k%3);H.push({date:ymd(d),day:nextDay(),xp:0,minutes:30,items:ALLA(10,10)})}return H};
     const h0=S.history;S.history=fake(26);const L26=levelInfo();S.history=fake(52);const L52=levelInfo();
-    S.history=[...fake(3).map(r=>({...r,items:[{slot:'push',id:'pushup',sets:[{done:true,reps:5,plan:10}]}]}))];const Lbad=levelInfo();
+    S.history=[...fake(3).map(r=>({...r,items:ALLA(5,10)}))];const Lbad=levelInfo();
     S=JSON.parse(keep);save();home();
     return JSON.stringify({p,z0:L0.z,l0:L0.l,sets:[b.sets.length,a.sets.length],plan:[b.sets[0].plan,a.sets[0].plan],l26:L26.l,l52:L52.l,max:!!L52.max,lbad:Lbad.l,rank:rankOf(150)})})()`));
   ok(r.p.join() === 'Z' && r.z0 && r.l0 === 100, 'level 100 with SSS opens rank Z, the 52-week challenge');
@@ -286,12 +287,12 @@ ok((await ev(`Object.keys(TRIALS).join()===RANKS.filter(r=>r[0]>1&&r[0]<=100).ma
 // ZZ and ZZZ: same weekly rule, plus a load on rep exercises
 { const r = JSON.parse(await ev(`(()=>{const keep=JSON.stringify(S);S.trials=Object.keys(TRIALS);S.xp=0;for(let l=1;l<100;l++)S.xp+=needFor(l);
     const d0=new Date();d0.setDate(d0.getDate()-1);S.zt={Z:ymd(d0)};
-    const fake=(n,kg,load)=>{const H=[];for(let w=0;w<n;w++)for(let k=0;k<S.profile.days;k++){const d=new Date();d.setDate(d.getDate()+7*w+k%3);H.push({date:ymd(d),day:nextDay(),xp:0,minutes:30,items:[{slot:'push',id:'pushup',sets:[{done:true,reps:10,plan:10,kg,...(load?{load}:{})}]}]})}return H};
+    const fake=(n,kg,load)=>{const H=[];for(let w=0;w<n;w++)for(let k=0;k<S.profile.days;k++){const d=new Date();d.setDate(d.getDate()+7*w+k%3);H.push({date:ymd(d),day:nextDay(),xp:0,minutes:30,items:ALLA(10,10,kg,load)})}return H};
     S.history=fake(52);const L200=levelInfo().l,p=checkTrials(),LZZ=levelInfo();
     const sess=buildSession(nextDay()),ld=mainItems(sess).flatMap(it=>it.sets).filter(x=>x.load),need=zLoad(Z_TIERS[1]);
     S.zt.ZZ=ymd(new Date(Date.now()+864e5*400));S.history=[...fake(52),...fake(104).map(r=>({...r,date:ymd(new Date(new Date(r.date).getTime()+864e5*406))}))];
-    S.history=S.history.map((r,i)=>i>=52*S.profile.days?{...r,items:[{...r.items[0],sets:[{done:true,reps:10,plan:10,kg:need,load:need}]}]}:r);const Lfull=levelInfo();
-    S.history=S.history.map((r,i)=>i>=52*S.profile.days?{...r,items:[{...r.items[0],sets:[{done:true,reps:10,plan:10,kg:0,load:need}]}]}:r);const Lnoload=levelInfo();
+    S.history=S.history.map((r,i)=>i>=52*S.profile.days?{...r,items:ALLA(10,10,need,need)}:r);const Lfull=levelInfo();
+    S.history=S.history.map((r,i)=>i>=52*S.profile.days?{...r,items:ALLA(10,10,0,need)}:r);const Lnoload=levelInfo();
     S=JSON.parse(keep);save();home();
     return JSON.stringify({L200,p,zz:LZZ.z?.r,ld:ld.length>0&&ld.every(x=>x.load===need&&+x.kg===need),need,full:Lfull.l,noload:Lnoload.l,rank:[rankOf(201),rankOf(500),rankOf(501),rankOf(1000)].join()})})()`));
   ok(r.L200 === 200 && r.p.join() === 'ZZ' && r.zz === 'ZZ', 'finishing Z (level 200) opens rank ZZ');
@@ -305,8 +306,36 @@ ok(/Weighted vest/.test(await ev(`document.querySelector('dialog.ranks')?.innerT
 await snap('gear'); await ev(`document.querySelector('#rkClose').click()`); await sleep(200);
 await ev(`document.querySelector('[data-food]').click()`); await sleep(300);
 { const f = await ev(`document.querySelector('dialog.ranks')?.innerText||''`);
-  ok(/What to eat/.test(f) && /Protein/.test(f) && /(Itlog|Tinola|Sinigang|Arroz caldo|bangus|Tahong)/i.test(f), 'home links a Filipino food guide for your rank, with a protein target'); }
+  ok(/What to eat/.test(f) && /Protein/.test(f) && /(Itlog|Tinola|Sinigang|Arroz caldo|bangus|Tahong)/i.test(f), 'home links a Filipino food guide for your rank, with a protein target'); 
+  ok(/Rank (E|D|C|B|A|S|SS|SSS|Z|ZZ|ZZZ) ·/.test(f) && !/E-C|B-SSS|ZZ-ZZZ/.test(f), 'food guide names only your current rank'); }
 await snap('food'); await ev(`document.querySelector('#rkClose').click()`); await sleep(200);
 ok((await ev(`(()=>{const x=S.xp,tr=S.trials,zt=S.zt;S.trials=Object.keys(TRIALS);S.xp=0;for(let l=1;l<30;l++)S.xp+=needFor(l);const a=foodStage().r;S.zt={Z:today()};S.xp=0;for(let l=1;l<100;l++)S.xp+=needFor(l);const b=foodStage().r;S.xp=x;S.trials=tr;S.zt=zt;return a+'|'+b})()`)) === 'B-SSS|Z', 'food guide changes with rank (B-SSS, then Z)');
+// Fixed navigation: bottom tabs on main screens, hidden in a workout; header stays pinned
+ok((await ev(`!$('#tabs').hidden&&document.querySelectorAll('#tabs [data-tab]').length>=3&&$('#tabs .on').dataset.tab==='home'`)), 'home shows the fixed bottom tabs');
+await ev(`$('#tabs [data-tab=progressView]').click()`); await sleep(300);
+ok((await ev(`/Progress/.test($('h1').textContent)&&$('#tabs .on').dataset.tab==='progressView'&&getComputedStyle($('#app>.row.between')).position==='sticky'`)), 'tab goes to Progress; its header is pinned to the top');
+await ev(`scrollTo(0,2000)`); await sleep(200); await snap('tabs-scrolled');
+await ev(`$('#tabs [data-tab=home]').click()`); await sleep(300);
+await click('Start workout'); await sleep(300);
+ok((await ev(`$('#tabs').hidden&&!document.body.classList.contains('tabs')`)), 'tabs hide during a workout');
+await ev(`$('#quit').click()`); await sleep(300); await ev(`delete S.draft;save();home()`); await sleep(200);
+ok((await ev(`!$('#tabs').hidden`)), 'tabs come back after leaving the workout');
+{ const r = JSON.parse(await ev(`(()=>{const x=S.xp,tr=S.trials,ao=S.areasOpen;const at=l=>{S.trials=Object.keys(TRIALS);S.xp=0;for(let i=1;i<l;i++)S.xp+=needFor(i);return openAreas()};
+    const e=at(1),d=at(5),b=at(25),a=at(35);S.xp=x;S.trials=tr;S.areasOpen=ao;save();home();return JSON.stringify({e,d,b,a,n:Object.keys(AREAS).length})})()`));
+  ok(r.e.join() === 'abs,cardio' && r.d.join() === 'abs,cardio' && r.a.length === r.n, 'areas: main focus at E, nothing opens by itself, all at rank A'); }
+{ const r = JSON.parse(await ev(`(()=>{const x=S.xp,tr=S.trials,ap=S.areaPicks,ao=S.areasOpen,td=S.today;S.areaPicks=[];S.trials=Object.keys(TRIALS);S.xp=0;for(let i=1;i<15;i++)S.xp+=needFor(i);
+    home();const left=areaPicksLeft(),pickBtns=document.querySelectorAll('[data-pick]').length;document.querySelector('[data-pick=biceps]').click();
+    const open=openAreas(),after=areaPicksLeft(),chip=!!document.querySelector('[data-area=biceps]');S.xp=x;S.trials=tr;S.areaPicks=ap;S.areasOpen=ao;S.today=td;save();home();
+    return JSON.stringify({left,pickBtns,open,after,chip})})()`));
+  ok(r.left === 3 && r.pickBtns === 7 && r.open.includes('biceps') && r.after === 2 && r.chip, 'rank C: 3 free picks (E, D, C); you choose any area (picked Biceps)'); }
+{ const r = JSON.parse(await ev(`(()=>{const ap=S.areaPicks,ev=(S.events||[]).length;S.areaPicks=['glutes'];const tag=areaTag('glutes');home();document.querySelector('[data-pick]')?.click();const log=(S.events||[]).slice(ev).some(e=>/Unlocked the .* area \\(rank/.test(e.text));
+    progressView();const card=/Your areas/.test(document.body.innerText);S.areaPicks=ap;S.events=(S.events||[]).slice(0,ev);save();home();return JSON.stringify({tag,log,card})})()`));
+  ok(r.tag === 'E' && r.log && r.card, 'area picks are tagged with their rank, logged to the memory lane, and listed in Progress'); }
+ok((await ev(`(()=>{const x=S.xp,tr=S.trials,td=S.today;delete S.today;S.trials=Object.keys(TRIALS);S.xp=0;for(let i=1;i<35;i++)S.xp+=needFor(i);const f=todayFocus(),w=weekAreas();
+  const ok=allAreasRank()&&f.mode==='extra'&&f.areas.some(a=>!w.includes(a)&&!(MAIN[S.profile.main]?.a||[]).includes(a))||w.length===Object.keys(AREAS).length;S.xp=x;S.trials=tr;S.today=td;save();home();return ok})()`)), 'rank A: daily focus fills in areas not yet trained this week');
+ok((await ev(`(()=>{const h=S.history;S.history=[{date:today(),day:nextDay(),xp:0,minutes:30,items:[{slot:'push',id:'pushup',sets:[{done:true,reps:10,plan:10}]}]}];const a=fullWeeks();S.history=[{date:today(),day:nextDay(),xp:0,minutes:30,items:ALLA(10,10)}];const b=fullWeeks();S.history=h;return a===0&&b===1})()`)), 'a week counts as full only when every area was trained');
+await ev(`scrollTo(0,300);document.querySelector('#rankBtn')?.click()||showRanks()`); await sleep(300);
+{ const r = JSON.parse(await ev(`(()=>{const d=document.querySelector('dialog.ranks'),ov=getComputedStyle(d).overflowY;const fixed=getComputedStyle(document.body).position==='fixed';d.scrollTop=9999;const inner=d.scrollTop>0;d.querySelector('#rkClose').click();return JSON.stringify({ov,fit:d.getBoundingClientRect().height<=innerHeight,fixed,inner,back:getComputedStyle(document.body).position!=='fixed'})})()`));
+  ok(r.ov === 'auto' && r.fit && r.fixed && r.inner && r.back, 'rank popup scrolls inside itself, the page behind is frozen, and released on close ' + JSON.stringify(r)); }
 ok(errors.length === 0, 'no JS errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 ws.close(); process.exit(0);
