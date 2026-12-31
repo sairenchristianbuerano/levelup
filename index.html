@@ -253,8 +253,8 @@ const GOALS = {fat:{n:'Lose fat',r:[10,15],w:[10,15],rest:45},muscle:{n:'Build m
   strong:{n:'Get stronger',r:[6,10],w:[5,8],rest:120},general:{n:'General fitness',r:[8,12],w:[8,12],rest:60}};
 const TIME_RANGE = [20,45];
 // Ranks widen as you climb (never narrower than the one below); SSS is the top 30% (70-100).
-const RANKS = [[70,'SSS'],[57,'SS'],[45,'S'],[35,'A'],[25,'B'],[15,'C'],[5,'D'],[1,'E']];
-const RANK_COLOR={E:'#9aa7b8',D:'#7cf0c4',C:'#8fe3ff',B:'#7aa8ff',A:'#b58cff',S:'#ffd27a',SS:'#ff9f5a',SSS:'#ff6b8b'};
+const RANKS = [[501,'ZZZ'],[201,'ZZ'],[101,'Z'],[70,'SSS'],[57,'SS'],[45,'S'],[35,'A'],[25,'B'],[15,'C'],[5,'D'],[1,'E']];
+const RANK_COLOR={E:'#9aa7b8',D:'#7cf0c4',C:'#8fe3ff',B:'#7aa8ff',A:'#b58cff',S:'#ffd27a',SS:'#ff9f5a',SSS:'#ff6b8b',Z:'#f4f1ff',ZZ:'#d6f5ff',ZZZ:'#fff3c4'};
 
 // ---------- state ----------
 const KEY='levelup.v1';
@@ -341,9 +341,9 @@ function buildSession(dayKey,f=todayFocus()){
   else if(f.mode==='only')slots=fs.slice(0,Math.max(n,3));
   else if(f.mode==='extra')slots=[...base.slice(0,n),...fs.filter(s=>!base.slice(0,n).includes(s)).slice(0,2)];
   else{const k=Math.min(fs.length,Math.ceil(n/2)),keep=base.filter(s=>!fs.slice(0,k).includes(s)).slice(0,n-k);slots=[...keep,...fs.slice(0,k)]}
-  const seen=new Set(),sets=setsFor()+(f.mode==='only'&&slots.length<3?1:0);
+  const seen=new Set(),sets=setsFor()+(f.mode==='only'&&slots.length<3?1:0),zMode=levelInfo().z;  // Rank Z and up: +1 set, +25% reps; ZZ/ZZZ add a load
   const items=slots.map(slot=>({slot,id:exFor(slot)})).filter(x=>!seen.has(x.id)&&seen.add(x.id)).map(({slot,id})=>({slot,id,
-    sets:Array.from({length:sets},()=>({reps:tgt(id),plan:tgt(id),kg:S.weight[id]??'',done:false}))}));
+    sets:Array.from({length:sets+(zMode?1:0)},()=>{const p=zMode?Math.ceil(tgt(id)*1.25):tgt(id),ld=zLoadFor(id,zMode);return {reps:p,plan:p,kg:ld||(S.weight[id]??''),...(ld?{load:ld}:{}),done:false}})}));
   addClassDrill(items,seen);
   applyAug(items,f);
   const title=fs.length?(f.mode==='only'?focusName(f):`${day.n} + ${focusName(f)}`):day.n;
@@ -384,15 +384,77 @@ const MAX_LV=100;  // highest level; XP past it still counts in S.xp
 // A rank trial sits at the door of every rank: the level holds there (XP banks) until the trial is passed.
 function levelInfo(){let xp=S.xp,l=1;const pass=S.trials||[];
   while(l<MAX_LV&&xp>=needFor(l)){const r=RANKS.find(([m])=>m===l+1);if(r&&!pass.includes(r[1]))return{l,xp:needFor(l),need:needFor(l),held:r[1],bank:xp-needFor(l)};xp-=needFor(l);l++}
-  return l>=MAX_LV?{l,xp:1,need:1,max:true}:{l,xp,need:needFor(l)}}
+  if(l<MAX_LV)return{l,xp,need:needFor(l)};
+  const zt=zTier();if(!zt)return{l,xp:1,need:1,max:true};
+  // Beyond level 100 levels come from qualifying weeks, not XP: each Z tier spreads its levels over its weeks.
+  const w=zWeeks(zt),span=zt.to-zt.from+1,f=w*span/zt.weeks,zl=Math.min(zt.to,zt.from-1+Math.floor(f)),top=zl>=zt.to&&zt.r==='ZZZ';
+  return top?{l:zl,xp:1,need:1,max:true,z:zt,zw:w}:{l:zl,xp:Math.round(100*(f%1)),need:100,z:zt,zw:w}}
+// Z: harder sets. ZZ: the same with a light load (10% of body weight, backpack or vest). ZZZ: heavy load (25%).
+const Z_TIERS=[{r:'Z',from:101,to:200,weeks:52,load:0},{r:'ZZ',from:201,to:500,weeks:104,load:.10},{r:'ZZZ',from:501,to:1000,weeks:156,load:.25}];
+const zTier=()=>[...Z_TIERS].reverse().find(t=>(S.zt||{})[t.r]);
+const zLoad=t=>t&&t.load?Math.round(bodyKgOr(70)*t.load*2)/2:0;
+// Safety: jumping moves never go past the light load, and carry none with knee or back injuries.
+const JUMPY=['jump_squat','burpee','squat_thrust','jumping_jack','step_jack','mountain_climber','high_knees','butt_kicks','skater','jump_rope','bear_crawl','inchworm'];
+const zLoadFor=(id,t)=>!t||!t.load||EX[id].t!=='reps'?0:JUMPY.includes(id)?(S.profile.injuries.some(x=>x==='knees'||x==='back')?0:Math.min(zLoad(t),zLoad(Z_TIERS[1]))):zLoad(t);
+const shop=q=>`https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}`;
+const GEAR=[
+  {n:'Weighted vest',use:'Carries your ZZ and ZZZ load. Use it for push-ups, squats, lunges, rows, step-ups.',safe:'Pick an adjustable vest (small plates or sand bags) that sits snug and spreads weight front and back. Start at 5% of body weight and add 1 to 2 kg a week only while every set stays clean. Stop at 25%.',q:'adjustable weighted vest'},
+  {n:'Backpack with books',use:'The free way to start ZZ before you buy a vest.',safe:'Pack the weight high and close to your back, tighten both straps and the chest strap. Keep jumps to light loads.',q:'sturdy backpack chest strap'},
+  {n:'Push-up handles (parallettes)',use:'Optional, nothing to install. Deeper push-ups, wrists stay straight, and later L-sit holds.',safe:'Pick a pair with a wide, non-slip base; set them on a mat or flat floor, never on a slippery tile when sweaty. Good if push-ups hurt your wrists.',q:'push up bars parallettes non slip'},
+  {n:'Ankle weights',use:'Slow leg work only: donkey kicks, leg raises, glute bridges, flutter kicks.',safe:'0.5 to 2 kg each. Never for running, jumping or long walks: they pull on knee, hip and ankle joints. Do not count them toward the ZZ/ZZZ load.',q:'adjustable ankle weights 1kg'},
+  {n:'Wrist weights',use:'Slow arm work: arm circles, wall angels, slow shadow boxing.',safe:'0.5 to 1.5 kg each. No fast punching or swinging, it strains elbows and shoulders. Not for push-ups or planks.',q:'wrist weights 1kg pair'},
+];
+// Food: easy-to-find Filipino meals per rank stage. Protein per kg of body weight rises as training gets heavier.
+const FOOD=[
+  {r:'E-C',from:1,n:'Build the habit',g:1.2,plate:'Half the plate gulay, a quarter ulam (protein), a quarter rice: 1 cup, not unli.',
+   eat:['Itlog: boiled or scrambled, 2 a day','Isda: galunggong, tilapia, bangus (prito once in a while, inihaw or paksiw more)','Tinolang manok with malunggay and sayote','Ginisang monggo with kangkong or ampalaya leaves','Pinakbet, chopsuey, laing (go easy on gata)','Saging or papaya for merienda'],
+   less:['Softdrinks, iced tea, milk tea: swap for water','Daily street food: fishball, kwek-kwek, siomai fried','Instant noodles and pancit canton as a meal','Second and third rice']},
+  {r:'B-SSS',from:25,n:'Fuel the work',g:1.4,plate:'Two palms of ulam each meal. Rice 1 cup; red or brown rice, kamote or mais when you can.',
+   eat:['Chicken breast: adobo with less oil, inihaw, or tinola','Sinigang na isda or hipon; lean baboy now and then','Canned tuna in water, sardinas in tomato sauce','Tokwa: tokwa\'t gulay instead of tokwa\'t baboy','Nilagang saba or kamote before training','2 eggs plus rice within 2 hours after training'],
+   less:['Lechon, crispy pata, chicharon: party food, not daily','Sweet breads every merienda (ensaymada, pandesal with margarine)','Late-night rice meals']},
+  {r:'Z',from:101,n:'Committed year',g:1.6,plate:'Protein at every meal. Training days: 1 to 1.5 cups rice; rest days: 1 cup.',
+   eat:['Arroz caldo with chicken and egg after training','Bangus belly or tuna steak, inihaw','Fresh or low-fat powdered milk, 1 to 2 glasses','Mani (peanuts) or boiled mani for snacks, a small handful','Monggo twice a week','Fruit daily: saging, papaya, mangga, pakwan'],
+   less:['Alcohol: it slows recovery','Skipping breakfast before morning training']},
+  {r:'ZZ-ZZZ',from:201,n:'Carrying load',g:1.8,plate:'Bigger portions: 2 palms of ulam, 1.5 to 2 cups rice on training days, gulay every meal.',
+   eat:['Lean beef: nilagang baka, bulalo with the fat skimmed','Tahong, pusit, dilis: cheap, high protein','Chicken and egg every day','Kamote, saba, mais around training','Lugaw or arroz caldo with egg the night after hard days','Water: 2.5 to 3 L a day, more when it\'s hot'],
+   less:['Cutting rice to zero: you need it to carry the load','Fried food as your main protein']},
+];
+const foodStage=()=>{const L=levelInfo(),k=L.z?(L.z.r==='Z'?'Z':'ZZ-ZZZ'):L.l>=25?'B-SSS':'E-C';return FOOD.find(f=>f.r===k)};
+function showFood(){const f=foodStage(),kg=bodyKg(),g=S.profile.goal==='muscle'||S.profile.goal==='strong'?f.g+0.2:f.g;
+  const goalTip={fat:'Goal lose fat: keep rice to 1 cup, fill up on gulay and soup. Most fat loss comes from food, not workouts.',muscle:'Goal build muscle: eat a bit more than you burn; add an extra cup of rice on training days.',strong:'Goal get stronger: eat enough on training days, never train hungry.',general:'Eat regular meals; keep sweets and softdrinks for special days.'}[S.profile.goal]||'';
+  const d=document.createElement('dialog');d.className='ranks';
+  d.innerHTML=`<div class="row between"><h2>What to eat</h2><button class="ghost" style="flex:0" id="rkClose">Close</button></div>
+  <p class="small" style="color:var(--accent)">Rank ${h(f.r)} · ${h(f.n)}</p>
+  <p class="small"><b>Protein:</b> ${kg?`about ${Math.round(kg*g)} g a day`:`${g} g per kg of body weight a day`} (${g} g/kg${kg?` × ${kg} kg`:''}). One egg ≈ 6 g, a palm of chicken or fish ≈ 25 g, a can of tuna ≈ 20 g.</p>
+  <p class="small"><b>Plate:</b> ${h(f.plate)}</p><p class="dim small">${h(goalTip)}</p>
+  <h3>Eat more</h3>${f.eat.map(x=>`<p class="small">• ${h(x)}</p>`).join('')}
+  <h3>Eat less</h3>${f.less.map(x=>`<p class="small dim">• ${h(x)}</p>`).join('')}
+  <p class="dim small" style="margin-top:12px">${FOOD.map(x=>x===f?`<b>${h(x.r)}</b>`:h(x.r)).join(' → ')}: the guide changes as you rank up. With a health condition (diabetes, kidney, heart), check with your doctor first.</p>`;
+  document.body.append(d);d.showModal();const bye=()=>{d.close();d.remove()};d.querySelector('#rkClose').onclick=bye;d.onclick=e=>{if(e.target===d)bye()};d.oncancel=bye}
+document.addEventListener('click',e=>{if(e.target.closest('[data-food]')){e.preventDefault();showFood()}});
+function showGear(){const d=document.createElement('dialog');d.className='ranks';
+  d.innerHTML=`<div class="row between"><h2>Gear and safety</h2><button class="ghost" style="flex:0" id="rkClose">Close</button></div>
+  <p class="dim small">E to SSS needs no equipment. Z adds sets; ZZ (10% of body weight) and ZZZ (25%) add a load. Your body weight: ${bodyKgOr('?')} kg.</p>
+  ${GEAR.map(g=>`<div class="card" style="margin-top:10px"><h3>${h(g.n)}</h3><p class="small">${h(g.use)}</p><p class="dim small">${h(g.safe)}</p><a class="small" target="_blank" rel="noopener" href="${shop(g.q)}">Find one</a></div>`).join('')}
+  <p class="dim small">Pain in a joint (not muscle burn) means stop and drop the load. With a health condition, ask your doctor before training loaded.</p>`;
+  document.body.append(d);d.showModal();const bye=()=>{d.close();d.remove()};d.querySelector('#rkClose').onclick=bye;d.onclick=e=>{if(e.target===d)bye()};d.oncancel=bye}
+document.addEventListener('click',e=>{if(e.target.closest('[data-gear]')){e.preventDefault();showGear()}});
+// A qualifying week: on your weekly day target, 90%+ of sets hit, and (ZZ/ZZZ) loaded sets carried the load.
+function zWeeks(t){const st=(S.zt||{})[t.r];if(!st)return 0;const by={};normalH().filter(r=>weekKey(r.date)>=weekKey(st)).forEach(r=>(by[weekKey(r.date)]=by[weekKey(r.date)]||[]).push(r));
+  return Object.values(by).filter(rs=>{const sets=rs.flatMap(r=>mainItems(r).flatMap(it=>it.sets)),ld=sets.filter(x=>x.load);
+    return rs.length>=S.profile.days&&sets.length&&sets.filter(x=>x.done&&+x.reps>=+x.plan).length/sets.length>=0.9&&(!t.load||ld.length&&ld.filter(x=>+x.kg>=x.load).length/ld.length>=0.9)}).length}
+function startZ(){let xp=S.xp,l=1;while(l<MAX_LV&&xp>=needFor(l)){xp-=needFor(l);l++}
+  if(l<MAX_LV||!(S.trials||[]).includes('SSS'))return null;
+  const cur=zTier(),nx=!cur?Z_TIERS[0]:levelInfo().l>=cur.to?Z_TIERS[Z_TIERS.indexOf(cur)+1]:null;if(!nx)return null;
+  S.zt={...(S.zt||{}),[nx.r]:today()};logEvent('rank',`Rank ${nx.r}: levels ${nx.from}-${nx.to} began`);return nx.r}
 function rankOf(l){return RANKS.find(([m])=>l>=m)[1]}
 // Tap the rank badge: every tier, its level range, and where you are in it.
 function showRanks(){const L=levelInfo(),up=RANKS.slice().reverse(),cur=rankOf(L.l);
-  const rows=up.map(([lv,r],i)=>{const top=i<up.length-1?up[i+1][0]-1:MAX_LV,on=r===cur,past=L.l>top;
+  const rows=up.map(([lv,r],i)=>{const sect=r==='SSS'?'<div class="lm" style="margin-top:12px">No-equipment trial · E to SSS</div>':r==='ZZZ'?'<div class="lm" style="margin-top:12px">Committed · Z to ZZZ</div>':'';const top=i<up.length-1?up[i+1][0]-1:1000,on=r===cur,past=L.l>top;
     const pct=on?Math.round(100*(L.l-lv+(L.max?1:L.xp/L.need))/(top-lv+1)):past?100:0;
-    return `<div class="rk${on?' on':''}${past?' past':''}"><b style="color:${RANK_COLOR[r]}">${r}</b><div style="flex:1"><div class="row between"><span class="small">Level ${lv}${top>lv?`–${top}`:''}</span>
+    return `${sect}<div class="rk${on?' on':''}${past?' past':''}"><b style="color:${RANK_COLOR[r]}">${r}</b><div style="flex:1"><div class="row between"><span class="small">Level ${lv}${top>lv?`–${top}`:''}</span>
       <span class="small ${on?'':'dim'}">${on?`You · Lv ${L.l}`:past?'Cleared':'Locked'}</span></div><div class="bar"><i style="width:${pct}%;background:${RANK_COLOR[r]}"></i></div>
-      ${on&&i<up.length-1?`<p class="dim small">${L.held?`Trial for rank ${L.held} waiting`:`${up[i+1][0]-L.l} level${up[i+1][0]-L.l>1?'s':''} to rank ${up[i+1][1]}`}</p>`:''}${TRIALS[r]&&!past&&!on?`<p class="dim small">Trial: ${TRIALS[r].req().map(([n,,t,x=''])=>`${h(n)} ${t}${x}`).join(' · ')}</p>`:''}</div></div>`}).reverse().join('');
+      ${on&&i<up.length-1?`<p class="dim small">${L.held?`Trial for rank ${L.held} waiting`:`${up[i+1][0]-L.l} level${up[i+1][0]-L.l>1?'s':''} to rank ${up[i+1][1]}`}</p>`:''}${(t=>t&&!on?`<p class="dim small">${t.weeks}-week challenge: +1 set, +25% reps${t.load?`, rep exercises carry ${zLoad(t)} kg (${t.load*100}% of body weight)`:''}. Weeks on target with 90% of sets hit add levels.${t.load?' <a href="#" data-gear>Gear and safety</a>':''}</p>`:t&&on?`<p class="dim small">Week ${L.zw} of ${t.weeks} · +1 set, +25% reps${t.load?` · carry ${zLoad(t)} kg · <a href="#" data-gear>Gear and safety</a>`:''}</p>`:'')(Z_TIERS.find(t=>t.r===r))}${TRIALS[r]&&!past&&!on?`<p class="dim small">Trial: ${TRIALS[r].req().map(([n,,t,x=''])=>`${h(n)} ${t}${x}`).join(' · ')}</p>`:''}</div></div>`}).reverse().join('');
   const d=document.createElement('dialog');d.className='ranks';
   d.innerHTML=`<div class="row between"><h2>Rank tiers</h2><button class="ghost" style="flex:0" id="rkClose">Close</button></div>${rows}`;
   document.body.append(d);d.showModal();const bye=()=>{d.close();d.remove()};d.querySelector('#rkClose').onclick=bye;d.onclick=e=>{if(e.target===d)bye()};d.oncancel=bye}
@@ -514,10 +576,11 @@ function home(){
   const testDue=daysBetween(S.lastTest,today())>=28;
   const dk=nextDay(),f=todayFocus(),preview=buildSession(dk,f);
   app.innerHTML=`
-  <div class="row between"><div><h1>Level ${L.l}</h1><p class="dim small">${L.max?'Max level':L.held?`Rank ${L.held} trial waiting · ${L.bank.toLocaleString()} XP banked`:`${L.xp} / ${L.need} XP to level ${L.l+1}`}</p></div>
+  <div class="row between"><div><h1>Level ${L.l}</h1><p class="dim small">${L.z?`Rank ${L.z.r} · week ${L.zw} of ${L.z.weeks}${L.max?' · all complete':''}`:L.max?'Max level':L.held?`Rank ${L.held} trial waiting · ${L.bank.toLocaleString()} XP banked`:`${L.xp} / ${L.need} XP to level ${L.l+1}`}</p></div>
   <button class="plain" id="rankBtn" style="flex:0;text-align:center" aria-label="See all rank tiers"><div class="rank" style="color:${RANK_COLOR[rankOf(L.l)]}">${rankOf(L.l)}</div><div class="dim small">rank ›</div></button></div>
   ${claimed.map(q=>`<div class="card"><h3>${h(q)}</h3></div>`).join('')}
   <div class="bar"><i style="width:${100*L.xp/L.need}%"></i></div>
+  <p class="small" style="margin-top:6px"><a href="#" data-food>What to eat at rank ${h(foodStage().r)}</a></p>
   ${S.profile.health==='yes'?`<div class="card note small">You said a doctor limited your exercise or you get chest pain or dizziness. Check with a doctor before hard sessions, and stop if you feel any of that.</div>`:''}
   <div class="card"><div class="row between"><h3>Fit by ${new Date(S.target).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}</h3><span class="dim small">day ${dayN} of 365</span></div>
   <div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,100*dayN/365)}%;background:var(--good)"></i></div>
@@ -685,7 +748,7 @@ function draw(){
   if(st.k!=='work'){
     body=`<p class="dim">${st.k==='ready'?'Get ready':'Rest'}</p><div class="big" id="clock">${Math.ceil(CUR.left)}</div>
     <div class="card" style="text-align:left">${figBox(it.id)}<p class="dim small">${st.k==='ready'?'First':'Next'}: ${it.kind?'30 seconds':`set ${st.j+1} of ${it.sets.length}`}</p><h2>${h(e.n)}</h2>
-    <p class="small">${CUR.test?'Test: as many as you can':target(it)}${e.t==='weight'?` at ${set.kg||'?'} kg`:''}</p><p class="dim small">${h(e.c)}</p>
+    <p class="small">${CUR.test?'Test: as many as you can':target(it)}${e.t==='weight'?` at ${set.kg||'?'} kg`:set.load?` wearing ${set.load} kg`:''}</p><p class="dim small">${h(e.c)}</p>
     <a class="small" target="_blank" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.n+' proper form')}">Watch how</a></div>
     <div class="row"><button class="ghost" id="add">+15 s</button><button id="skip">Skip</button></div>`;
   }else if(e.t==='time'){
@@ -693,13 +756,13 @@ function draw(){
     <p class="dim small">${CUR.test?'Hold as long as you can, then tap Stop':'seconds left'}</p>
     <div class="row"><button class="ghost" id="pause">Pause</button><button id="stop">${CUR.test?'Stop':'Stop early'}</button></div>`;
   }else{
-    const kgNeeded=e.t==='weight';
+    const kgNeeded=e.t==='weight'||!!set.load;
     body=`<p class="dim">Set ${st.j+1} of ${it.sets.length}</p><h2>${h(e.n)}</h2>${figBox(it.id)}
     <div class="row" style="justify-content:center;gap:16px;margin:12px 0"><button class="ghost" id="minus" style="flex:0;width:64px;font-size:28px">−</button>
       <div class="big" id="reps" style="flex:0;min-width:120px;font-size:72px">${set.reps}</div><button class="ghost" id="plus" style="flex:0;width:64px;font-size:28px">+</button></div>
     <p class="dim small">${CUR.test?'As many as you can, then set the number you did':'reps · tap − if you did fewer'}</p>
     ${kgNeeded?`<div class="row" style="max-width:220px;margin:8px auto"><input type="number" inputmode="decimal" id="kg" placeholder="kg" value="${set.kg}"><span class="dim" style="flex:0">kg</span></div>
-      ${!S.weight[it.id]?'<p class="dim small">First time: pick a weight you can lift about 12 times with good form.</p>':''}`:''}
+      ${set.load?`<p class="dim small">Rank ${levelInfo().z?.r||'Z'}: wear ${set.load} kg (vest or backpack) · <a href="#" data-gear>Gear and safety</a></p>`:!S.weight[it.id]?'<p class="dim small">First time: pick a weight you can lift about 12 times with good form.</p>':''}`:''}
     <p class="dim small">${h(e.c)}</p>
     <button class="wide" id="done" style="padding:18px;font-size:18px">Done</button>`;
   }
@@ -749,7 +812,7 @@ function finish(){
   const prev=S.history[S.history.length-1];
   if(s.bonus&&prev&&prev.date===s.date){prev.items.push(...rec.items);prev.xp+=xp;prev.kcal=(prev.kcal||0)+rec.kcal;prev.minutes=(prev.minutes||0)+rec.minutes}  // a bonus round joins today's workout
   else S.history.push(rec);
-  checkTrials().forEach(r=>notes.push(`Rank trial passed: welcome to rank ${r}!`));
+  checkTrials().forEach(r=>notes.push(r==='Z'?'Level 100! Rank Z unlocked: the 52-week challenge. Every workout is harder now: +1 set, +25% reps.':r==='ZZ'?`Rank ZZ unlocked! Rep exercises now carry ${zLoad(Z_TIERS[1])} kg (a light backpack or vest).`:r==='ZZZ'?`Rank ZZZ unlocked! Rep exercises now carry ${zLoad(Z_TIERS[2])} kg (heavy backpack or vest).`:`Rank trial passed: welcome to rank ${r}!`));
   const quests=claimQuests(),earned=newBadges(),bonus=!s.test&&!s.bonus&&!s.dungeon&&unl('bonus')?suggestBonus(s):null,restAsk=!s.test&&!s.bonus&&!s.dungeon?suggestRest():null;
   let evolve=null;if(s.dungeon&&s.dungeon.won&&!s.dungeon.evo){if(Math.random()<evoChance()){evolve=monster(s.dungeon.d,s.dungeon.f,true);S.evoCh=0}else S.evoCh=Math.min(1,evoChance()+EVO_STEP)}
   {const L2=levelInfo().l;if(L2>before)logEvent('level',`Reached level ${L2}`);if(rankOf(L2)!==rankOf(before))logEvent('rank',`Rank ${rankOf(L2)}`);
@@ -811,7 +874,7 @@ const TRIALS={
   SS:{d:'Advanced in several areas, deeper dungeons.',req:()=>[['Weeks on target',targetWeeks(),16],['Areas at Advanced',atTier(2),3],['Dungeons cleared',dgCleared(),3]]},
   SSS:{d:'The top: half a year of steady training.',req:()=>[['Weeks on target',targetWeeks(),24],['Areas at Advanced',atTier(2),5],['Classes finished',clsFinished(),2],['Sets hit, last 6 workouts',hitRate(6),90,'%']]},
 };
-function checkTrials(){const passed=[];for(let L=levelInfo();L.held&&ready(TRIALS[L.held]);L=levelInfo()){S.trials=[...(S.trials||[]),L.held];passed.push(L.held);logEvent('rank',`Passed the rank ${L.held} trial`)}return passed}
+function checkTrials(){const z=startZ();if(z)return[z];const passed=[];for(let L=levelInfo();L.held&&ready(TRIALS[L.held]);L=levelInfo()){S.trials=[...(S.trials||[]),L.held];passed.push(L.held);logEvent('rank',`Passed the rank ${L.held} trial`)}return passed}
 function trialCard(){const L=levelInfo();if(!L.held)return '';const T=TRIALS[L.held];
   return `<div class="card" id="trialcard"><p class="small" style="color:${RANK_COLOR[L.held]}">Rank trial · ${rankOf(L.l)} → ${L.held}</p><h3>${h(T.d)}</h3>
   <p class="dim small">Your level waits at ${L.l} until you pass. XP still counts: ${L.bank.toLocaleString()} XP banked.</p>${reqRows(T)}</div>`}
@@ -969,7 +1032,7 @@ const DUNGEONS=[
 ];
 const FLOOR_SLOTS=[['legs','push','cardio'],['core','pull','hinge'],['push','legs','core','cardio']];
 const floorsOf=d=>3+d,EVO_START=0.1,EVO_STEP=0.1,evoChance=()=>S.evoCh??EVO_START;
-const RANK_ORDER=['E','D','C','B','A','S','SS','SSS'],rankIdx=()=>RANK_ORDER.indexOf(rankOf(levelInfo().l));
+const RANK_ORDER=['E','D','C','B','A','S','SS','SSS','Z','ZZ','ZZZ'],rankIdx=()=>RANK_ORDER.indexOf(rankOf(levelInfo().l));
 const dg=()=>S.dg||{d:0,f:0,cleared:[]};
 const SHADOWS=[ // silhouettes, viewBox 64x64: [body path, eye y, eye x gap]
   ['M8 58Q8 24 32 20Q56 24 56 58Z',40,8],

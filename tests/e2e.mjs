@@ -258,7 +258,7 @@ ok((await ev(`(()=>{const x=S.xp,tr=S.trials;S.trials=Object.keys(TRIALS);S.xp=1
 ok((await ev(`(()=>{const x=S.xp,tr=S.trials;S.trials=Object.keys(TRIALS);S.xp=0;for(let l=1;l<99;l++)S.xp+=needFor(l);const a=levelInfo().l;S.xp=x;S.trials=tr;return a})()`)) === 99, 'level 99 still reachable normally');
 await ev(`document.querySelector('#rankBtn').click()`); await sleep(300);
 { const r = JSON.parse(await ev(`JSON.stringify({n:document.querySelectorAll('dialog.ranks .rk').length,on:document.querySelector('dialog.ranks .rk.on b')?.textContent,me:rankOf(levelInfo().l)})`));
-  ok(r.n === 8 && r.on === r.me, 'tapping the rank shows all 8 tiers with yours highlighted'); }
+  ok(r.n === 11 && r.on === r.me, 'tapping the rank shows all 11 tiers (E to ZZZ) with yours highlighted'); }
 await snap('ranks'); await ev(`document.querySelector('#rkClose').click()`); await sleep(200);
 ok((await ev(`!document.querySelector('dialog.ranks')`)), 'rank panel closes');
 // Rank trials: the level waits at each rank's door until its trial is passed
@@ -269,6 +269,44 @@ ok((await ev(`!document.querySelector('dialog.ranks')`)), 'rank panel closes');
   ok(r.okp && (r.held2 ? r.l2 === ({D:4,C:14,B:24,A:34,S:44,SS:56,SSS:69})[r.held2] && r.card : r.l2 === 20), 'trials pass only when every goal is met; level then climbs to the next door (passed ' + r.n + ', now lv ' + r.l2 + ')'); }
 await ev(`(()=>{window._tx=[S.xp,S.trials];S.trials=['D'];S.xp=0;for(let l=1;l<30;l++)S.xp+=needFor(l);home();document.querySelector('#trialcard')?.scrollIntoView()})()`); await sleep(300); await snap('trial');
 await ev(`document.querySelector('#rankBtn').click()`); await sleep(300); await snap('trial-ranks'); await ev(`document.querySelector('#rkClose').click();[S.xp,S.trials]=window._tx;save();home()`); await sleep(200);
-ok((await ev(`Object.keys(TRIALS).join()===RANKS.slice(0,-1).map(r=>r[1]).reverse().join()&&Object.values(TRIALS).every(t=>t.req().length>=2)`)), 'a trial with 2+ goals guards every rank from D to SSS');
+ok((await ev(`Object.keys(TRIALS).join()===RANKS.filter(r=>r[0]>1&&r[0]<=100).map(r=>r[1]).reverse().join()&&Object.values(TRIALS).every(t=>t.req().length>=2)`)), 'a trial with 2+ goals guards every rank from D to SSS');
+// Rank Z: 52-week challenge after level 100
+{ const r = JSON.parse(await ev(`(()=>{const keep=JSON.stringify(S);S.trials=Object.keys(TRIALS);delete S.zt;S.xp=0;for(let l=1;l<100;l++)S.xp+=needFor(l);
+    const before=buildSession(nextDay()),p=checkTrials(),L0=levelInfo(),after=buildSession(nextDay());
+    const b=mainItems(before)[0],a=mainItems(after).find(it=>it.id===b.id)||mainItems(after)[0];
+    const fake=n=>{const H=[];const d0=new Date();for(let w=0;w<n;w++)for(let k=0;k<S.profile.days;k++){const d=new Date(d0);d.setDate(d.getDate()+7*w+k%3);H.push({date:ymd(d),day:nextDay(),xp:0,minutes:30,items:[{slot:'push',id:'pushup',sets:[{done:true,reps:10,plan:10}]}]})}return H};
+    const h0=S.history;S.history=fake(26);const L26=levelInfo();S.history=fake(52);const L52=levelInfo();
+    S.history=[...fake(3).map(r=>({...r,items:[{slot:'push',id:'pushup',sets:[{done:true,reps:5,plan:10}]}]}))];const Lbad=levelInfo();
+    S=JSON.parse(keep);save();home();
+    return JSON.stringify({p,z0:L0.z,l0:L0.l,sets:[b.sets.length,a.sets.length],plan:[b.sets[0].plan,a.sets[0].plan],l26:L26.l,l52:L52.l,max:!!L52.max,lbad:Lbad.l,rank:rankOf(150)})})()`));
+  ok(r.p.join() === 'Z' && r.z0 && r.l0 === 100, 'level 100 with SSS opens rank Z, the 52-week challenge');
+  ok(r.sets[1] === r.sets[0] + 1 && r.plan[1] === Math.ceil(r.plan[0] * 1.25), 'rank Z workouts are harder: +1 set, +25% reps (' + r.sets.join('->') + ' sets, ' + r.plan.join('->') + ')');
+  ok(r.l26 === 150 && r.l52 === 200 && !r.max && r.rank === 'Z', '26 qualifying weeks = level 150, 52 weeks = level 200 (Z complete, ZZ next)');
+  ok(r.lbad === 100, 'weeks below 90% of sets hit do not count toward Z'); }
+// ZZ and ZZZ: same weekly rule, plus a load on rep exercises
+{ const r = JSON.parse(await ev(`(()=>{const keep=JSON.stringify(S);S.trials=Object.keys(TRIALS);S.xp=0;for(let l=1;l<100;l++)S.xp+=needFor(l);
+    const d0=new Date();d0.setDate(d0.getDate()-1);S.zt={Z:ymd(d0)};
+    const fake=(n,kg,load)=>{const H=[];for(let w=0;w<n;w++)for(let k=0;k<S.profile.days;k++){const d=new Date();d.setDate(d.getDate()+7*w+k%3);H.push({date:ymd(d),day:nextDay(),xp:0,minutes:30,items:[{slot:'push',id:'pushup',sets:[{done:true,reps:10,plan:10,kg,...(load?{load}:{})}]}]})}return H};
+    S.history=fake(52);const L200=levelInfo().l,p=checkTrials(),LZZ=levelInfo();
+    const sess=buildSession(nextDay()),ld=mainItems(sess).flatMap(it=>it.sets).filter(x=>x.load),need=zLoad(Z_TIERS[1]);
+    S.zt.ZZ=ymd(new Date(Date.now()+864e5*400));S.history=[...fake(52),...fake(104).map(r=>({...r,date:ymd(new Date(new Date(r.date).getTime()+864e5*406))}))];
+    S.history=S.history.map((r,i)=>i>=52*S.profile.days?{...r,items:[{...r.items[0],sets:[{done:true,reps:10,plan:10,kg:need,load:need}]}]}:r);const Lfull=levelInfo();
+    S.history=S.history.map((r,i)=>i>=52*S.profile.days?{...r,items:[{...r.items[0],sets:[{done:true,reps:10,plan:10,kg:0,load:need}]}]}:r);const Lnoload=levelInfo();
+    S=JSON.parse(keep);save();home();
+    return JSON.stringify({L200,p,zz:LZZ.z?.r,ld:ld.length>0&&ld.every(x=>x.load===need&&+x.kg===need),need,full:Lfull.l,noload:Lnoload.l,rank:[rankOf(201),rankOf(500),rankOf(501),rankOf(1000)].join()})})()`));
+  ok(r.L200 === 200 && r.p.join() === 'ZZ' && r.zz === 'ZZ', 'finishing Z (level 200) opens rank ZZ');
+  ok(r.ld && r.need > 0, 'rank ZZ: rep exercises carry a light load (' + r.need + ' kg, 10% of body weight)');
+  ok(r.full === 500 && r.noload === 200, 'ZZ: 104 loaded weeks = level 500; weeks without the load do not count');
+  ok(r.rank === 'ZZ,ZZ,ZZZ,ZZZ', 'ZZ is 201-500, ZZZ is 501-1000'); }
+ok((await ev(`zLoad(Z_TIERS[2])===Math.round(bodyKgOr(70)*0.25*2)/2&&Z_TIERS[2].load>Z_TIERS[1].load`)), 'ZZZ carries a heavy load (25% of body weight)');
+ok((await ev(`(()=>{const inj=S.profile.injuries;S.profile.injuries=[];const a=zLoadFor('jump_squat',Z_TIERS[2]),b=zLoadFor('pushup',Z_TIERS[2]);S.profile.injuries=['knees'];const c=zLoadFor('jump_squat',Z_TIERS[2]);S.profile.injuries=inj;return a===zLoad(Z_TIERS[1])&&b===zLoad(Z_TIERS[2])&&c===0})()`)), 'safety: jumping moves never go past the light load, and carry none with knee or back injuries');
+await ev(`showGear()`); await sleep(300);
+ok(/Weighted vest/.test(await ev(`document.querySelector('dialog.ranks')?.innerText||''`)) && /Ankle weights/.test(await ev(`document.querySelector('dialog.ranks').innerText`)), 'gear and safety guide: vest, ankle and wrist weights with limits');
+await snap('gear'); await ev(`document.querySelector('#rkClose').click()`); await sleep(200);
+await ev(`document.querySelector('[data-food]').click()`); await sleep(300);
+{ const f = await ev(`document.querySelector('dialog.ranks')?.innerText||''`);
+  ok(/What to eat/.test(f) && /Protein/.test(f) && /(Itlog|Tinola|Sinigang|Arroz caldo|bangus|Tahong)/i.test(f), 'home links a Filipino food guide for your rank, with a protein target'); }
+await snap('food'); await ev(`document.querySelector('#rkClose').click()`); await sleep(200);
+ok((await ev(`(()=>{const x=S.xp,tr=S.trials,zt=S.zt;S.trials=Object.keys(TRIALS);S.xp=0;for(let l=1;l<30;l++)S.xp+=needFor(l);const a=foodStage().r;S.zt={Z:today()};S.xp=0;for(let l=1;l<100;l++)S.xp+=needFor(l);const b=foodStage().r;S.xp=x;S.trials=tr;S.zt=zt;return a+'|'+b})()`)) === 'B-SSS|Z', 'food guide changes with rank (B-SSS, then Z)');
 ok(errors.length === 0, 'no JS errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 ws.close(); process.exit(0);
