@@ -78,6 +78,13 @@ input[type=number],input[type=text],input[type=time],select{border-radius:0!impo
 .cal span{border-radius:0}.cal .hit{color:var(--ink)}
 .xpgain{font-size:40px;font-weight:700;line-height:1;color:var(--accent)}
 .note{border-left:0;box-shadow:inset 3px 0 var(--warn)}
+.dg{display:flex;align-items:center;gap:10px}.dg h3{flex:1;margin:0}.dg b{font-weight:800}
+.dg-sealed{padding:14px 18px;opacity:.5}
+.mon{display:grid;grid-template-columns:76px 1fr;gap:14px;align-items:center;margin:14px 0 10px}
+.sil{width:76px;height:76px;display:grid;place-items:center;background:var(--field);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.lbl{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.mon h2{margin:2px 0 6px;color:var(--bad)}.hp>i{background:repeating-linear-gradient(90deg,var(--bad) 0 10px,transparent 10px 12px)!important;width:100%}
+.rrow{display:flex;align-items:center;gap:8px;margin:6px 0}.rrow span{flex:1}.rrow button{flex:0;padding:6px 14px}.rrow b{min-width:52px;text-align:center}
 </style>
 <script src="figures.js"></script>
 </head>
@@ -275,6 +282,21 @@ function buildSession(dayKey,f=todayFocus()){
   return {day:dayKey,title,mode:fs.length?f.mode:'plan',date:today(),items:warmCool(items)};
 }
 const mainItems=s=>s.items.filter(it=>!it.kind);
+// Rest after each set: your goal's default unless you set one for that exercise (Settings, Rest times).
+// Dungeons ignore this and always rest 20 s.
+const REST_MIN=10,REST_MAX=180,restOf=id=>(S.restEx||{})[id]??GOALS[S.profile.goal].rest;
+function setRest(id,sec){S.restEx={...(S.restEx||{}),[id]:Math.max(REST_MIN,Math.min(REST_MAX,sec))};save()}
+function restIds(){const ids=new Set(mainItems(buildSession(nextDay(),todayFocus())).map(i=>i.id));
+  S.history.slice(-12).forEach(r=>{if(r.day!=='dungeon')mainItems(r).forEach(i=>ids.add(i.id))});return [...ids].filter(id=>EX[id])}
+// After a normal workout: an exercise whose every set you hit in its last 2 workouts can rest 15 s less.
+// It only asks; No keeps the rest and stays quiet about that exercise for a week.
+function suggestRest(){
+  const no=S.restNo||{},hit=it=>it.sets.every(x=>x.done&&+x.reps>=+x.plan),plain=S.history.filter(r=>!r.test&&!r.bonus&&r.day!=='dungeon');
+  for(const id of new Set(mainItems(plain[plain.length-1]||{items:[]}).map(i=>i.id))){
+    const cur=restOf(id);if(cur<=20||(no[id]&&daysBetween(no[id],today())<7))continue;
+    const last2=plain.filter(r=>mainItems(r).some(i=>i.id===id)).slice(-2);
+    if(last2.length===2&&last2.every(r=>mainItems(r).filter(i=>i.id===id).every(hit)))return {id,from:cur,to:Math.max(20,cur-15)}}
+  return null}
 // Figure speed: tap a figure (or pick in Settings) to cycle 0.5x, 0.75x, 1x, 1.5x.
 const SPEEDS=[0.5,0.75,1,1.5],figSpeed=()=>S&&S.figSpeed||1;
 function nextSpeed(){S.figSpeed=SPEEDS[(SPEEDS.indexOf(figSpeed())+1)%SPEEDS.length];FIG.setSpeed(S.figSpeed);save();
@@ -417,7 +439,6 @@ function home(){
   <div class="card stats"><div><b>${st.str}</b><span class="dim small">Strength</span></div><div><b>${st.legs}</b><span class="dim small">Legs</span></div><div><b>${st.end}</b><span class="dim small">Endurance</span></div></div>
   ${backupDue()?`<div class="card note"><h3>Back up your progress</h3><p class="dim small">${S.lastBackup?'Last backup '+S.lastBackup+'.':'No backup yet.'} Your progress lives on this phone. Save a copy to iCloud Drive: tap below, then Save to Files.</p><button class="wide" id="bk">Back up now</button></div>`:''}
   ${testDue?`<div class="card"><h2>Test day</h2><p class="dim">Four weeks since your last test. Max reps and a plank hold, worth 200 XP, plus 50 for each record you beat.</p><button class="wide" id="test">Start test</button></div>`:''}
-  ${questCards()}
   ${!bodyKg()?`<div class="card note small"><h3>Add your weight</h3><p class="dim">Calorie counts use 70 kg until you add yours (Progress, Body).</p></div>`:''}
   <div class="card"><div class="row between"><h3>Today's focus</h3><span class="dim small">${f.areas.length?'':'balanced plan'}</span></div>
   <div class="chips">${Object.entries(AREAS).map(([k,v])=>`<button class="chip${f.areas.includes(k)?' on':''}" data-area="${k}">${v.n}</button>`).join('')}</div>
@@ -429,7 +450,9 @@ function home(){
   ${preview.items.some(it=>it.kind==='cool')?`<p class="dim small">Cool-down stretches · 2 min</p>`:''}
   <p class="dim small">About ${estMin(preview)} minutes, about ${Math.round(estKcal(preview))} kcal. Tap start and follow along.</p>
   <button class="wide" id="go" style="margin-top:8px">Start workout</button></div>
-  <div class="row"><button class="ghost" id="hist">Progress</button><button class="ghost" id="settings">Settings</button></div>`;
+  ${dungeonTeaser()}
+  ${questCards()}
+  <div class="row"><button class="ghost" id="hist">Progress</button><button class="ghost" id="dng">Dungeons</button><button class="ghost" id="settings">Settings</button></div>`;
   $('#go').onclick=()=>session(buildSession(dk,f));
   app.querySelectorAll('[data-aug]').forEach(b=>b.onclick=()=>{S.aug={week:wk(),id:b.dataset.aug};save();home()});
   const setF=g=>{S.today={...f,...g,date:today()};save();home()};
@@ -440,7 +463,7 @@ function home(){
   app.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const m=b.dataset.more,p=S.profile;
     if(m==='day')p.days=Math.min(6,p.days+1);if(m==='min')p.minutes=Math.min(60,p.minutes+15);S.moreAsked=today();save();home()});
   if($('#bk'))$('#bk').onclick=()=>backup().then(home);
-  $('#hist').onclick=progressView;$('#settings').onclick=settings;
+  $('#hist').onclick=progressView;$('#settings').onclick=settings;$('#dng').onclick=dungeons;if($('#dng2'))$('#dng2').onclick=dungeons;
 }
 // Estimates walk the same steps the guided workout runs: timed moves by their seconds, reps at about 3 s each.
 const workSec=(s,st)=>{const it=s.items[st.i],r=+it.sets[st.j].reps;return EX[it.id].t==='time'?r:r*3};
@@ -522,7 +545,7 @@ function steps(s){
     const last=i===s.items.length-1&&j===it.sets.length-1;
     const ni=j===it.sets.length-1?i+1:i,nk=(s.items[ni]||{}).kind;
     // short breaks around warm-up and cool-down moves, your goal's rest between real sets
-    const sec=it.kind==='cool'||(it.kind==='warm'&&nk==='warm')?5:it.kind==='warm'?10:nk==='cool'?15:s.test?30:GOALS[S.profile.goal].rest;
+    const sec=it.kind==='cool'||(it.kind==='warm'&&nk==='warm')?5:it.kind==='warm'?10:nk==='cool'?15:s.test?30:s.rest||restOf(it.id);
     if(!last)out.push({k:'rest',sec,i:ni,j:j===it.sets.length-1?0:j+1});
   }));
   return out;
@@ -610,6 +633,11 @@ function finish(){
     mainItems(s).forEach(it=>{const best=Math.max(...it.sets.filter(x=>x.done).map(x=>+x.reps||0),0);res[it.slot]={id:it.id,best};
       if(prev&&prev[it.slot]&&prev[it.slot].id===it.id&&best>prev[it.slot].best){xp+=50;notes.push(`New record: ${EX[it.id].n} ${best} (was ${prev[it.slot].best})`)}});
     S.tests.push(res);S.lastTest=today();
+  }else if(s.dungeon){
+    const g=s.dungeon,won=mainItems(s).every(it=>it.sets.every(x=>x.done&&+x.reps>=+x.plan));
+    xp=won?60*(g.d+1)*(g.boss?2:1)*(g.evo?2:1):20;
+    s.dungeon.won=won;s.dungeon.hpLeft=mainItems(s).reduce((a,it)=>a+it.sets.reduce((b,x)=>b+Math.max(0,+x.plan-(x.done?+x.reps:0)),0),0);
+    if(won&&!g.evo){S.dg=S.dg||{d:0,f:0,cleared:[]};S.dg.f++;if(S.dg.f>=floorsOf(g.d)){S.dg.cleared.push(g.d);S.dg.d=g.d+1;S.dg.f=0;notes.push(`Dungeon cleared: ${DUNGEONS[g.d].n} (${floorsOf(g.d)} floors)!`)}}
   }else if(s.bonus){
     mainItems(s).forEach(it=>it.sets.forEach(st=>{if(st.done){xp+=10;if(+st.reps>=+st.plan)xp+=5}}));
   }else{
@@ -624,22 +652,106 @@ function finish(){
   const prev=S.history[S.history.length-1];
   if(s.bonus&&prev&&prev.date===s.date){prev.items.push(...rec.items);prev.xp+=xp;prev.kcal=(prev.kcal||0)+rec.kcal;prev.minutes=(prev.minutes||0)+rec.minutes}  // a bonus round joins today's workout
   else S.history.push(rec);
-  const quests=claimQuests(),earned=newBadges(),bonus=!s.test&&!s.bonus?suggestBonus(s):null;delete S.draft;save();keepAwake(false);
+  const quests=claimQuests(),earned=newBadges(),bonus=!s.test&&!s.bonus&&!s.dungeon?suggestBonus(s):null,restAsk=!s.test&&!s.bonus&&!s.dungeon?suggestRest():null;
+  let evolve=null;if(s.dungeon&&s.dungeon.won&&!s.dungeon.evo){if(Math.random()<evoChance()){evolve=monster(s.dungeon.d,s.dungeon.f,true);S.evoCh=0}else S.evoCh=Math.min(1,evoChance()+EVO_STEP)}delete S.draft;save();keepAwake(false);
   const after=levelInfo().l;after>before?cue('lvl',after):cue('done');
-  app.innerHTML=`<h1>${s.bonus?'Bonus round complete':'Workout complete'}</h1><div class="card"><div class="xpgain">+${xp} XP</div><p class="dim">${mmss(s.secs)} · ${sets.length} sets · about ${Math.round(s.kcal||0)} kcal</p>
+  app.innerHTML=`<h1>${s.dungeon?'Dungeon run complete':s.bonus?'Bonus round complete':'Workout complete'}</h1>
+  ${s.dungeon?`<div class="card"><p class="dim small">${h(DUNGEONS[s.dungeon.d].n)} · Floor ${s.dungeon.f+1}${s.dungeon.boss?' · Boss':''}</p><h2>${s.dungeon.won?`Defeated ${h(s.dungeon.name)}!`:`${h(s.dungeon.name)} survives with ${s.dungeon.hpLeft} HP.`}</h2>
+    <p class="dim small">${s.dungeon.won?(s.dungeon.evo?'Evolution beaten.':s.dungeon.boss?'The dungeon falls silent.':'Stairs lead further down…'):'Train up and come back. Every rep you did still counts.'}</p></div>`:''}
+  ${evolve?`<div class="card"><div class="row" style="gap:12px;align-items:center">${shadow(evolve.d,evolve.f+1,48)}<div><p class="dim small" style="color:var(--warn)">Monster evolution</p><h2>${h(evolve.name)} · Lv ${evolve.lvl}</h2></div></div>
+    <p class="dim small">It came back stronger: the same fight with 10% more. Win for double XP, or retreat and keep your victory.</p>
+    <div class="row"><button id="evoYes">Fight it</button><button class="ghost" id="evoNo">Retreat</button></div></div>`:''}<div class="card"><div class="xpgain">+${xp} XP</div><p class="dim">${mmss(s.secs)} · ${sets.length} sets · about ${Math.round(s.kcal||0)} kcal</p>
   ${A?`<p class="small">Augment ${h(A.n)}: XP ×${A.xp}</p>`:''}
   ${after>before?`<h2 style="margin-top:12px">Level ${after}</h2>`:''}
   ${notes.map(n=>`<p>${h(n)}</p>`).join('')||'<p class="dim">Same exercises next time. Keep going.</p>'}</div>
   ${rankOf(levelInfo().l)!==rankOf(before)?`<div class="card" style="text-align:center"><p class="dim small">RANK UP</p><div class="rank" style="color:${RANK_COLOR[rankOf(levelInfo().l)]}">${rankOf(levelInfo().l)}</div><p class="dim small">You are now rank ${rankOf(levelInfo().l)}.</p></div>`:''}
   ${quests.map(q=>`<div class="card"><h3>${h(q)}</h3></div>`).join('')}
   ${earned.map(b=>`<div class="card"><h2>★ ${h(b.n)}</h2><p class="dim small">Achievement unlocked: ${h(b.d)}.</p></div>`).join('')}
+  ${restAsk?`<div class="card" id="restcard"><p class="dim small">Rest check</p><h2>Shorten rest on ${h(EX[restAsk.id].n)} from ${restAsk.from} s to ${restAsk.to} s?</h2>
+    <p class="dim small">You hit every set in your last 2 workouts with it. Less rest makes the same work harder.</p>
+    <div class="row"><button id="restYes">Yes</button><button class="ghost" id="restNo">No</button></div></div>`:''}
   ${bonus?`<div class="card"><p class="dim small">Bonus round</p><h2>${h(bonus.ask)}</h2><p class="dim small">${h(bonus.why)} Counts toward today's workout.</p>
     <div class="row"><button id="bonusYes">Yes, add it</button><button class="ghost" id="bonusNo">Not today</button></div></div>`:''}
   ${weekBeat()}
   <button class="wide${bonus?' ghost':''}" id="ok">Done</button>`;
   $('#ok').onclick=home;
+  if(restAsk){const done=t=>{$('#restcard').innerHTML=`<p class="small">${t}</p>`};
+    $('#restYes').onclick=()=>{setRest(restAsk.id,restAsk.to);done(`Rest on ${h(EX[restAsk.id].n)} is now ${restAsk.to} s.`)};
+    $('#restNo').onclick=()=>{S.restNo={...(S.restNo||{}),[restAsk.id]:today()};save();done('Kept your rest. Change it any time in Settings.')}}
+  if(evolve){$('#evoYes').onclick=()=>fight(evolve);$('#evoNo').onclick=home}
   if(bonus){$('#bonusYes').onclick=()=>session({day:'bonus',title:'Bonus round',bonus:true,date:today(),items:bonus.items});$('#bonusNo').onclick=home}
 }
+// ---------- dungeons ----------
+// Six dungeons, E to S. Deeper tiers have more floors (E 3 ... S 8); the last floor is the boss.
+// A monster is a circuit (20 s rests) built from your own exercises, so it grows with your level, at more volume
+// than your normal sets: 130%, +20% per tier, +10% per floor (capped at 2.5x), 3 sets (boss 4, harder move).
+// Names and floor counts stay hidden until you meet them. Evolution: chance starts at 10%, +10% per win without
+// one, back to 0% when it triggers. An evolved monster is the same fight +10% for double XP. One dungeon run a day.
+const DUNGEONS=[
+  {n:'Mossy Cellar',r:'E',m:['Gloom Slime','Cave Rat','Mold Crawler','Drip Bat'],boss:'Rust Goblin King'},
+  {n:'Ash Woods',r:'D',m:['Ash Wolf','Thorn Sprite','Cinder Stag','Hollow Owl'],boss:'Bramble Troll'},
+  {n:'Sunken Mine',r:'C',m:['Ore Crawler','Lamp Wraith','Shaft Spider','Rubble Brute'],boss:'Stone Golem'},
+  {n:'Frost Spire',r:'B',m:['Ice Hound','Rime Knight','Sleet Harpy','Glacier Ram'],boss:'Frost Wyrm'},
+  {n:'Ember Keep',r:'A',m:['Cinder Imp','Flame Warden','Slag Hound','Ash Templar'],boss:'Magma Titan'},
+  {n:'Void Gate',r:'S',m:['Shade Stalker','Null Knight','Echo Wisp','Rift Maw'],boss:'Void Sovereign'},
+];
+const FLOOR_SLOTS=[['legs','push','cardio'],['core','pull','hinge'],['push','legs','core','cardio']];
+const floorsOf=d=>3+d,EVO_START=0.1,EVO_STEP=0.1,evoChance=()=>S.evoCh??EVO_START;
+const RANK_ORDER=['E','D','C','B','A','S','SS','SSS'],rankIdx=()=>RANK_ORDER.indexOf(rankOf(levelInfo().l));
+const dg=()=>S.dg||{d:0,f:0,cleared:[]};
+const SHADOWS=[ // silhouettes, viewBox 64x64: [body path, eye y, eye x gap]
+  ['M8 58Q8 24 32 20Q56 24 56 58Z',40,8],
+  ['M14 58Q12 30 22 24L16 8L28 20Q32 18 36 20L48 8L42 24Q52 30 50 58Z',36,6],
+  ['M20 58L16 30Q16 10 32 10Q48 10 48 30L44 58L38 50L32 58L26 50Z',28,6],
+  ['M6 52Q6 34 22 32L26 20L32 30L44 30Q58 32 58 52L52 52L50 60L44 52L22 52L18 60L14 52Z',40,5],
+];
+function shadow(d,f,size){const [p,ey,gx]=SHADOWS[(d*3+f)%SHADOWS.length];
+  return `<svg viewBox="0 0 64 64" width="${size||56}" height="${size||56}" aria-hidden="true"><path d="${p}" fill="var(--text)" opacity=".16"/><circle cx="${32-gx}" cy="${ey}" r="2.4" fill="var(--bad)"/><circle cx="${32+gx}" cy="${ey}" r="2.4" fill="var(--bad)"/></svg>`}
+function monster(d,f,evo){
+  const boss=f===floorsOf(d)-1,m=Math.min(2.5,(1.3+0.2*d+0.1*f)*(evo?1.1:1)),sets=boss?4:3,seen=new Set();
+  const items=FLOOR_SLOTS[boss?2:f%2].map(slot=>{let id=exFor(slot);if(!id)return null;
+    if(boss){const L=ladder(slot),i=L?L.indexOf(id):-1;if(i>=0&&i<L.length-1&&okFor(L[i+1]))id=L[i+1]}
+    if(seen.has(id))return null;seen.add(id);
+    return {slot,id,sets:Array.from({length:sets},()=>{const r=Math.max(1,Math.round(tgt(id)*m));return {reps:r,plan:r,kg:S.weight[id]??'',done:false}})};
+  }).filter(Boolean);
+  const D=DUNGEONS[d],base=boss?D.boss:(f>=D.m.length?'Elite ':'')+D.m[f%D.m.length];
+  return {d,f,evo:!!evo,boss,name:(evo?'Dire ':'')+base,lvl:1+10*d+2*f+(evo?2:0),mult:m,items,hp:items.reduce((a,it)=>a+it.sets.reduce((b,x)=>b+x.plan,0),0)};
+}
+function fight(mon){
+  if(!mon.evo)S.dgDay=today();
+  session({day:'dungeon',title:`${mon.boss?'BOSS · ':''}${mon.name} · Lv ${mon.lvl}`,mode:'only',rest:20,date:today(),
+    dungeon:{d:mon.d,f:mon.f,evo:mon.evo,boss:mon.boss,name:mon.name,lvl:mon.lvl},items:mon.evo?mon.items:warmCool(mon.items)});
+}
+const canDungeon=()=>S.dgDay!==today();
+function monCard(d,f){const mon=monster(d,f);
+  return `<div class="mon"><div class="sil">${shadow(d,f,60)}</div><div><div class="lbl">Floor ${f+1}${f?` · ${f} cleared`:''}</div><h2>${h(mon.name)}</h2>
+    <div class="bar hp"><i></i></div><p class="dim small" style="margin:6px 0 0">Lv ${mon.lvl} · ${mon.hp} HP</p></div></div>`}
+function dungeonTeaser(){
+  const g=dg(),D=DUNGEONS[g.d];if(!D)return '';
+  if(rankIdx()<g.d)return `<div class="card dg dg-sealed"><h3>Dungeon · Sealed</h3><b style="color:${RANK_COLOR[D.r]}">${D.r}</b></div>`;
+  return `<div class="card"><div class="dg"><h3>${h(D.n)}</h3><b style="color:${RANK_COLOR[D.r]}">${D.r}</b></div>${monCard(g.d,g.f)}
+  <p class="dim small">${canDungeon()?'Harder than your daily quest. One run a day.':'You ran a dungeon today. Back tomorrow.'}</p>
+  <button class="ghost wide" id="dng2">Enter dungeon</button></div>`;
+}
+function dungeons(){
+  const g=dg();
+  app.innerHTML=`<div class="row between"><h1>Dungeons</h1><button class="ghost" style="flex:0" id="back">Back</button></div>
+  <p class="dim small">Monsters are circuits with short rests and more reps than your normal sets. Hit every set to win. Nobody knows how deep a dungeon goes. One run a day.</p>
+  <p class="small">Evolution chance <b>${Math.round(evoChance()*100)}%</b> <span class="dim">· +${EVO_STEP*100}% per win, resets when a monster evolves</span></p>
+  ${DUNGEONS.map((D,d)=>{
+    const cleared=g.cleared.includes(d),open=d===g.d&&rankIdx()>=d,rk=`<b style="color:${RANK_COLOR[D.r]}">${D.r}</b>`;
+    if(cleared)return `<div class="card dg"><h3>${h(D.n)}</h3><span class="small" style="color:var(--good)">Cleared · ${floorsOf(d)} floors</span>${rk}</div>`;
+    if(!open)return `<div class="card dg dg-sealed"><h3>Sealed</h3>${rk}</div>`;
+    const mon=monster(d,g.f);
+    return `<div class="card"><div class="dg"><h3>${h(D.n)}</h3>${rk}</div>${monCard(d,g.f)}
+      ${mon.items.map(it=>`<div class="qi">${FIG.html(it.id,'thumb')}<div>${h(EX[it.id].n)} <span class="dim small">${it.sets.length} × ${it.sets[0].plan}${EX[it.id].t==='time'?' s':' reps'}</span></div></div>`).join('')}
+      <p class="dim small">${Math.round(mon.mult*100)}% of your normal volume · rests 20 s</p>
+      <button class="wide" id="fight" ${canDungeon()?'':'disabled'}>${canDungeon()?'Fight':'Back tomorrow'}</button></div>`}).join('')}`;
+  $('#back').onclick=home;
+  if($('#fight'))$('#fight').onclick=()=>fight(monster(g.d,g.f));
+  FIG.start();
+}
+
 // ---------- bonus round ----------
 // After a workout, the coach looks at what you just did and your history and may offer one extra:
 // 1) every target hit: one more set; 2) one of your focus areas not trained for 7+ days: 2 sets of it;
@@ -889,6 +1001,8 @@ function settings(){
   ${p.main==='belly'?'<p class="dim">Belly fat comes off as your overall body fat drops: core work, cardio and full-body training, with a little less food. Ab exercises alone do not burn belly fat.</p>':''}
   <button class="ghost wide" id="fspd" style="margin-top:6px">Figure speed: ${figSpeed()}×</button>
   <button class="ghost wide" id="warm" style="margin-top:6px">Warm-up and cool-down: ${S.warm===false?'off':'on'}</button></div>
+  <div class="card small"><h3>Rest times</h3><p class="dim">Rest after each set, per exercise. Your goal's default is ${GOALS[p.goal].rest} s. Dungeons always rest 20 s.</p>
+  ${restIds().map(id=>`<div class="rrow"><span>${h(EX[id].n)}</span><button class="ghost" data-rd="${id}" data-d="-5" aria-label="Less rest">−</button><b>${restOf(id)} s</b><button class="ghost" data-rd="${id}" data-d="5" aria-label="More rest">+</button></div>`).join('')}</div>
   <div class="card small"><h3>Look</h3><button class="ghost wide" id="theme" style="margin-top:6px">Theme: ${({auto:'Auto (follows your phone)',dark:'Dark',light:'Light'})[S.theme||'auto']}</button></div>
   <div class="card small"><h3>Sync</h3><p class="dim">Keeps an encrypted copy in a secret gist in your own GitHub account, so a new phone or a lost phone loses nothing. Syncs on open, after everything you finish, and every hour while the app is open.</p>
   <p id="syncst">${h(syncStatus())}</p>
@@ -912,6 +1026,7 @@ function settings(){
   $('#mainsel').onchange=e=>{p.main=e.target.value;delete S.today;save();settings()};
   app.querySelectorAll('[data-extra]').forEach(b=>b.onclick=()=>{const a=b.dataset.extra,x=new Set(p.extras||[]);x.has(a)?x.delete(a):x.add(a);p.extras=[...x];delete S.today;save();settings()});
   $('#fspd').onclick=()=>{nextSpeed();settings()};
+  app.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{setRest(b.dataset.rd,restOf(b.dataset.rd)+ +b.dataset.d);settings()});
   $('#theme').onclick=()=>{S.theme=THEMES[(THEMES.indexOf(S.theme||'auto')+1)%3];save();applyTheme();settings()};
   const on2=(i,f)=>{const b=$(i);if(b)b.onclick=f};
   on2('#syncon',async()=>{const t=$('#tok').value;if(!t.trim())return;$('#syncst').textContent='Connecting...';await syncConnect(t).catch(e=>setSync({token:null,error:String(e.message||e)}));settings()});

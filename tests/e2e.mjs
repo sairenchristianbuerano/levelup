@@ -103,6 +103,29 @@ await ev(`(()=>{const s=JSON.parse(localStorage.getItem('levelup.v1'));const d=n
 ok(/Ready for more\?/.test(await ev(`document.body.innerText`)), 'after 3 weeks on target the app offers more');
 await click('+1 day a week'); await sleep(200);
 ok((await ev(`JSON.parse(localStorage.getItem('levelup.v1')).profile.days`)) === 4 && !/Ready for more/.test(await ev(`document.body.innerText`)), 'one tap adds a training day');
+// Dungeon: fight floor 1, force an evolution, then the daily limit
+await click('Dungeons'); await sleep(300); await snap('dungeons');
+const dg = await ev(`document.body.innerText`);
+ok(/Mossy Cellar/.test(dg) && /Gloom Slime/.test(dg) && !/Ash Woods/.test(dg) && /Floor 1/i.test(dg) && /Sealed/.test(dg) && /HP/.test(dg) && /13\d% of your normal volume/.test(dg), 'dungeon screen hides names: current monster named, next dungeons Sealed; level, HP, 130%+ volume');
+ok(/Evolution chance 10%/.test(dg) && (await ev(`document.querySelectorAll('.sil svg').length`)) === 1, 'evolution chance shown (10%), shadow icons drawn');
+ok((await ev(`[0,1,2,3,4,5].map(floorsOf).join()`)) === '3,4,5,6,7,8' && (await ev(`monster(5,7).boss && !monster(5,6).boss`)), 'floors grow with tier (E 3 ... S 8), boss on the last');
+const hpPlan = await ev(`monster(0,0).items.every(it=>it.sets[0].plan>=tgt(it.id))`);
+ok(hpPlan, 'monster sets are at least your normal targets');
+await ev(`Math.random=()=>0`); await click('Fight'); await sleep(200);
+ok((await run()) === 'complete', 'dungeon fight runs');
+const dv = await ev(`document.body.innerText`);
+ok(/Defeated Gloom Slime!/.test(dv) && (await ev(`JSON.parse(localStorage.getItem('levelup.v1')).dg.f`)) === 1, 'hitting every set defeats the monster and opens floor 2');
+ok(/Dire Gloom Slime/.test(dv) && /10% more/.test(dv), 'monster evolution can trigger after a win');
+ok((await ev(`JSON.parse(localStorage.getItem('levelup.v1')).evoCh`)) === 0, 'evolution chance resets to 0% once triggered');
+await click('Fight it'); await sleep(200); ok((await run()) === 'complete', 'evolved monster fight runs (no daily limit for it)');
+ok(/Defeated Dire Gloom Slime!/.test(await ev(`document.body.innerText`)), 'evolved monster defeated');
+await click('Done'); await sleep(200); await click('Dungeons'); await sleep(300);
+{ const t2 = await ev(`document.body.innerText`); ok(/Back tomorrow/.test(t2) && /Floor 2/i.test(t2) && /Cave Rat/.test(t2) && /Evolution chance 0%/.test(t2), 'one dungeon run a day; floor 2 monster up next; chance shows 0%'); }
+ok((await ev(`(()=>{const c=S.evoCh;S.dgDay='';Math.random=()=>0.99;dungeons();return c})()`)) === 0, 'setup for growth check');
+await click('Fight'); await sleep(200); await run();
+ok((await ev(`JSON.parse(localStorage.getItem('levelup.v1')).evoCh`)) === 0.1, 'a win without evolution raises the chance by 10%');
+await click('Done'); await sleep(200);
+await click('Back'); await sleep(200);
 await click('Progress'); await sleep(300); await snap('progress');
 const pr = await ev(`document.body.innerText`);
 ok(/Rank tiers/.test(pr) && /Lifetime/.test(pr) && /100 push-ups/.test(pr) && (await ev(`JSON.parse(localStorage.getItem('levelup.v1')).chapter`)) >= 1, 'progress shows rank tiers, lifetime totals and rep achievements; chapter 1 paid out');
@@ -143,5 +166,25 @@ await click('Back'); await sleep(200); await click('Start workout'); await sleep
 await ev(`(async()=>{window.SPEED=400;for(let k=0;k<50&&!document.getElementById('done');k++)await new Promise(r=>setTimeout(r,60));document.getElementById('done').click()})()`); await sleep(200);
 await ev(`location.reload()`); await sleep(1500);
 ok(/Set 2 of|Rest/.test(await ev(`document.body.innerText`)), 'reload mid-workout resumes at the right step');
+// Rest times: per exercise, used by normal workouts, ignored by dungeons; the shorten-rest ask
+{ const r = await ev(`(()=>{const id=restIds()[0],d=restOf(id);settings();
+    const p=[...document.querySelectorAll('[data-rd]')].find(b=>b.dataset.rd===id&&b.dataset.d==='5');p.click();
+    const p2=[...document.querySelectorAll('[data-rd]')].find(b=>b.dataset.rd===id&&b.dataset.d==='5');p2.click();
+    const s=buildSession(nextDay(),todayFocus()),st=steps(s),i=s.items.findIndex(x=>x.id===id);
+    const after=st.find((x,k)=>k>0&&st[k-1].k==='work'&&st[k-1].i===i&&x.k==='rest'&&x.i===i);
+    const dgRest=steps({items:monster(0,0).items,rest:20}).filter(x=>x.k==='rest').every(x=>x.sec===20);
+    return JSON.stringify({d,now:restOf(id),shown:document.body.innerText.includes(restOf(id)+' s'),used:after?after.sec:null,dgRest})})()`);
+  await ev(`document.querySelector('.rrow').scrollIntoView({block:'center'})`); await sleep(150); await snap('rest');
+  const o = JSON.parse(r);
+  ok(o.now === o.d + 10 && o.shown, 'rest time per exercise can be raised in Settings (' + o.d + ' -> ' + o.now + ' s)');
+  ok(o.used === null || o.used === o.now, 'a workout uses that exercise\'s own rest');
+  ok(o.dgRest, 'dungeon rests stay 20 s whatever you set');
+  const q = JSON.parse(await ev(`(()=>{const id=restIds()[0];setRest(id,60);S.restNo={};
+    const mk=()=>({date:today(),day:'A',items:[{id,slot:'push',sets:[{reps:10,plan:10,done:true}]}]});
+    S.history.push(mk(),mk());const a=suggestRest();S.restNo={[id]:today()};const b=suggestRest();
+    return JSON.stringify({a,b})})()`));
+  ok(q.a && q.a.from === 60 && q.a.to === 45, 'after 2 workouts with every set hit, it asks to cut rest 60 -> 45 s');
+  ok(q.b === null, 'saying No keeps it quiet about that exercise for a week');
+}
 ok(errors.length === 0, 'no JS errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 ws.close(); process.exit(0);
